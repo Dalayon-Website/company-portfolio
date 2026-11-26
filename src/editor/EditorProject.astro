@@ -1,0 +1,15 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import CaseStudy from '../components/CaseStudy.astro';
+import type { EditorProjectData } from './data';
+
+interface Props {
+  project: EditorProjectData;
+}
+
+const { project } = Astro.props;
+---
+
+<CaseStudy project={project}>
+  <TinaMarkdown content={project.body} />
+</CaseStudy>

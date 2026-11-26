@@ -1,0 +1,24 @@
+---
+import '../styles/site.css';
+import SiteChrome from '../components/SiteChrome.astro';
+import { siteSettings } from '../lib/site-settings';
+
+interface Props {
+  title: string;
+  showSiteChrome?: boolean;
+}
+
+const { title, showSiteChrome = true } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body>
+    {showSiteChrome ? <SiteChrome settings={siteSettings}><slot /></SiteChrome> : <slot />}
+  </body>
+</html>

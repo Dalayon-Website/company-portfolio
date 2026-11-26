@@ -1,0 +1,49 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import SiteLinks from './SiteLinks.astro';
+import { getNavigation } from '../lib/site-navigation';
+import { isInternalSiteLink } from '../lib/site-links';
+import type { SiteSettings } from '../lib/site-settings';
+
+interface Props {
+  settings: SiteSettings;
+}
+
+const { settings } = Astro.props;
+const { header, footer, social } = await getNavigation(settings);
+const logo = settings.logo;
+const showLogo = logo?.startsWith('/uploads/') && isInternalSiteLink(logo);
+---
+
+<header class="site-header">
+  <a class="wordmark" href="/" data-tina-field={tinaField(settings, 'siteName') || undefined}>
+    {showLogo ? (
+      <img src={logo} alt={settings.siteName} data-tina-field={tinaField(settings, 'logo') || undefined} />
+    ) : settings.siteName}
+  </a>
+  {header.length > 0 && (
+    <nav aria-label="Main" data-tina-field={tinaField(settings, 'headerLinks') || undefined}>
+      <SiteLinks links={header} />
+    </nav>
+  )}
+</header>
+
+<slot />
+
+{(settings.footerText?.trim() || footer.length > 0 || social.length > 0) && (
+  <footer class="site-footer">
+    {settings.footerText?.trim() && (
+      <p data-tina-field={tinaField(settings, 'footerText') || undefined}>{settings.footerText}</p>
+    )}
+    {footer.length > 0 && (
+      <nav aria-label="Footer" data-tina-field={tinaField(settings, 'footerLinks') || undefined}>
+        <SiteLinks links={footer} />
+      </nav>
+    )}
+    {social.length > 0 && (
+      <nav aria-label="Social" data-tina-field={tinaField(settings, 'socialLinks') || undefined}>
+        <SiteLinks links={social} />
+      </nav>
+    )}
+  </footer>
+)}

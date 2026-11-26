@@ -1,0 +1,21 @@
+---
+import { projectPath, type Project } from '../lib/projects';
+
+interface Props {
+  projects: Project[];
+  heading?: 'h2' | 'h3';
+}
+
+const { projects, heading: Heading = 'h3' } = Astro.props;
+---
+
+{projects.length ? (
+  <ul class="project-list">
+    {projects.map((project) => (
+      <li>
+        <Heading><a href={projectPath(project)}>{project.data.title}</a></Heading>
+        <p>{project.data.summary}</p>
+      </li>
+    ))}
+  </ul>
+) : <p>Case studies will appear here as they are published.</p>}

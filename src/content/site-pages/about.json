@@ -1,0 +1,12 @@
+{
+  "title": "About",
+  "draft": true,
+  "showInNavigation": false,
+  "sections": [
+    {
+      "heading": "About DALAYON",
+      "body": "Add the approved company introduction here.",
+      "_template": "text"
+    }
+  ]
+}

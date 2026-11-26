@@ -1,0 +1,28 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+
+interface Props {
+  project: {
+    title: string;
+    summary: string;
+    cover?: string | null;
+    coverAlt?: string | null;
+    draft?: boolean | null;
+    body?: unknown;
+  };
+}
+
+const { project } = Astro.props;
+const cover = project.cover?.startsWith('/uploads/') ? project.cover : undefined;
+---
+
+<article class="case-study">
+  <a href="/work/">All work</a>
+  <h1 data-tina-field={tinaField(project, 'title') || undefined}>{project.title}</h1>
+  {project.draft && <p class="draft-label">Draft</p>}
+  <p data-tina-field={tinaField(project, 'summary') || undefined}>{project.summary}</p>
+  {cover && <img src={cover} alt={project.coverAlt ?? ''} data-tina-field={tinaField(project, 'cover') || undefined} />}
+  <div data-tina-field={tinaField(project, 'body') || undefined}>
+    <slot />
+  </div>
+</article>

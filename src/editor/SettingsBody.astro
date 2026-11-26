@@ -1,0 +1,18 @@
+---
+import SiteChrome from '../components/SiteChrome.astro';
+import HomeSections from '../components/HomeSections.astro';
+import home from '../content/pages/home.json';
+import type { SiteSettings } from '../lib/site-settings';
+
+interface Props {
+  settings: SiteSettings;
+}
+
+const { settings } = Astro.props;
+---
+
+<SiteChrome settings={settings}>
+  <main>
+    <HomeSections data={home} inquiryEmail={settings.inquiryEmail ?? null} />
+  </main>
+</SiteChrome>

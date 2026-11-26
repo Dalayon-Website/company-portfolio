@@ -1,0 +1,17 @@
+---
+import TinaIsland from '@tinacms/astro/TinaIsland.astro';
+import Layout from '../layouts/Layout.astro';
+import SettingsBody from './SettingsBody.astro';
+import { getSiteSettings } from './data';
+import { islands } from './islands';
+
+export const prerender = false;
+
+const { data: { siteSettings } } = await getSiteSettings();
+---
+
+<Layout title={'Site Settings | ' + siteSettings.siteName} showSiteChrome={false}>
+  <TinaIsland name="site-settings" wrapper={islands['site-settings'].wrapper} primary>
+    <SettingsBody settings={siteSettings} />
+  </TinaIsland>
+</Layout>

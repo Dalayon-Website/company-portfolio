@@ -1,0 +1,17 @@
+---
+import TinaIsland from '@tinacms/astro/TinaIsland.astro';
+import Layout from '../layouts/Layout.astro';
+import HomeSections from '../components/HomeSections.astro';
+import { getHomepage } from './data';
+import { islands } from './islands';
+
+export const prerender = false;
+
+const { data: { page } } = await getHomepage();
+---
+
+<Layout title={page.title}>
+  <TinaIsland name="home" wrapper={islands.home.wrapper} primary>
+    <HomeSections data={page} />
+  </TinaIsland>
+</Layout>

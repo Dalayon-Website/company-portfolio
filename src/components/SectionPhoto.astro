@@ -1,0 +1,18 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import { sectionImagePath, type SectionPhotoData } from '../lib/section-media';
+
+interface Props {
+  photo: SectionPhotoData;
+}
+
+const { photo } = Astro.props;
+const src = sectionImagePath(photo.image);
+---
+
+{src && (
+  <figure class="section-photo">
+    <img src={src} alt={photo.alt ?? ''} decoding="async" data-tina-field={tinaField(photo, 'image') || undefined} />
+    {photo.caption && <figcaption data-tina-field={tinaField(photo, 'caption') || undefined}>{photo.caption}</figcaption>}
+  </figure>
+)}

@@ -1,0 +1,15 @@
+import { isInternalSiteLink } from './site-links';
+
+export type SectionPhotoData = {
+  image?: string | null;
+  alt?: string | null;
+  caption?: string | null;
+};
+
+export function sectionImagePath(image?: string | null) {
+  const path = image?.trim();
+  if (!path || !isInternalSiteLink(path)) return undefined;
+
+  const pathname = new URL(path, 'https://example.invalid').pathname;
+  return pathname.startsWith('/uploads/') && pathname !== '/uploads/' ? path : undefined;
+}

@@ -1,0 +1,21 @@
+---
+import TinaIsland from '@tinacms/astro/TinaIsland.astro';
+import Layout from '../layouts/Layout.astro';
+import HomeSections from '../components/HomeSections.astro';
+import { isSitePageSlug } from '../lib/site-page-slug';
+import { getSitePage } from './data';
+import { islands } from './islands';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+if (!slug || !isSitePageSlug(slug)) return new Response('Page not found', { status: 404 });
+
+const { data: { sitePage } } = await getSitePage(slug);
+---
+
+<Layout title={sitePage.title + ' | DALAYON'}>
+  <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={{ slug }} primary>
+    <HomeSections data={sitePage} showTitle />
+  </TinaIsland>
+</Layout>

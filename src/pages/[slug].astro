@@ -1,0 +1,19 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Layout from '../layouts/Layout.astro';
+import HomeSections from '../components/HomeSections.astro';
+import { getSitePages } from '../lib/site-pages';
+
+export const getStaticPaths = (async () => {
+  const pages = await getSitePages();
+  return pages.map((page) => ({ params: { slug: page.id }, props: { page } }));
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+---
+
+<Layout title={page.data.title + ' | DALAYON'}>
+  <main>
+    <HomeSections data={page.data} showTitle />
+  </main>
+</Layout>

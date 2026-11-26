@@ -1,0 +1,14 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { SiteLink } from '../lib/site-settings';
+
+interface Props {
+  links: SiteLink[];
+}
+
+const { links } = Astro.props;
+---
+
+{links.map((link) => (
+  <a href={link.href.trim()} data-tina-field={tinaField(link, 'label') || undefined}>{link.label}</a>
+))}

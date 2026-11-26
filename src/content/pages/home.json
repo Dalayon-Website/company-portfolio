@@ -1,0 +1,28 @@
+{
+  "title": "DALAYON",
+  "sections": [
+    {
+      "heading": "DALAYON",
+      "body": "Company portfolio",
+      "buttonLabel": "View our work",
+      "_template": "hero"
+    },
+    {
+      "heading": "Featured work",
+      "_template": "work"
+    },
+    {
+      "heading": "Capabilities",
+      "_template": "capabilities"
+    },
+    {
+      "heading": "Contact",
+      "_template": "contact"
+    },
+    {
+      "heading": "banner",
+      "image": "/uploads/Desktop___Cream_ticket.png",
+      "_template": "image"
+    }
+  ]
+}

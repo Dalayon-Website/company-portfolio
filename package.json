@@ -6,12 +6,21 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "tinacms dev --noTelemetry -c \"astro dev --config astro.editor.config.mjs\"",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
     "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/node": "^11.1.14",
+    "@tinacms/astro": "^0.8.0",
+    "@tinacms/cli": "^4.0.5",
+    "sirv": "^3.0.2",
+    "tinacms": "^3.15.2",
+    "typescript": "^6.0.3"
   }
 }

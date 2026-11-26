@@ -1,0 +1,14 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import ProjectList from '../../components/ProjectList.astro';
+import { getProjects } from '../../lib/projects';
+
+const projects = await getProjects();
+---
+
+<Layout title="Work | DALAYON">
+  <main class="section">
+    <h1>Work</h1>
+    <ProjectList projects={projects} heading="h2" />
+  </main>
+</Layout>
