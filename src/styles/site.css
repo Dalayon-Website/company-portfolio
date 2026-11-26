@@ -136,6 +136,10 @@ p { margin: 0 0 1rem; }
   text-decoration: none;
 }
 
+.hero > .button {
+  font-size: var(--section-button-text-size, inherit);
+}
+
 .button:focus-visible { outline-color: #17513e; }
 
 .project-list {

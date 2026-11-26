@@ -13,6 +13,7 @@ const sectionLayout = z.object({
   sectionWidth: z.string().nullish(),
   headingSize: z.string().nullish(),
   textSize: z.string().nullish(),
+  buttonTextSize: z.string().nullish(),
   topSpacing: z.string().nullish(),
   bottomSpacing: z.string().nullish(),
   contentGap: z.string().nullish(),

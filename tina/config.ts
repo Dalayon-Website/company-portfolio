@@ -123,7 +123,12 @@ const sectionsField = {
         name: 'layout',
         label: 'Layout & typography',
         fields: Object.entries(sectionLayoutControls)
-          .filter(([name]) => name !== 'mediaWidth' || template.name === 'image' || template.name === 'gallery')
+          .filter(([name]) => {
+            if (name === 'buttonTextSize') return template.name === 'hero';
+            return name !== 'mediaWidth'
+              || template.name === 'image'
+              || template.name === 'gallery';
+          })
           .map(([name, control]) => ({
             type: 'string',
             name,

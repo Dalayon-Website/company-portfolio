@@ -33,6 +33,14 @@ export const sectionLayoutControls = {
       ['large', 'Large', '1.25rem'],
     ],
   },
+  buttonTextSize: {
+    label: 'Button text size',
+    property: '--section-button-text-size',
+    choices: [
+      ['small', 'Small', '0.875rem'],
+      ['large', 'Large', '1.25rem'],
+    ],
+  },
   topSpacing: { label: 'Top padding', property: '--section-padding-top', choices: paddingChoices },
   bottomSpacing: { label: 'Bottom padding', property: '--section-padding-bottom', choices: paddingChoices },
   contentGap: {
