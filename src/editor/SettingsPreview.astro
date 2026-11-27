@@ -10,7 +10,7 @@ export const prerender = false;
 const { data: { siteSettings } } = await getSiteSettings();
 ---
 
-<Layout title="Global Settings" includeSiteName settings={siteSettings} showSiteChrome={false}>
+<Layout page={{ title: 'Global Settings' }} includeSiteName settings={siteSettings} showSiteChrome={false} preview>
   <TinaIsland name="site-settings" wrapper={islands['site-settings'].wrapper} primary>
     <SettingsBody settings={siteSettings} />
   </TinaIsland>

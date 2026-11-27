@@ -1,6 +1,33 @@
 {
   "sections": [
     {
+      "messages": [
+        {
+          "text": "Announcement text 1"
+        },
+        {
+          "text": "Announcement text 2"
+        },
+        {
+          "text": "Announcement text 3"
+        }
+      ],
+      "layout": {
+        "headerWidth": "full"
+      },
+      "rotation": {
+        "display": "slider",
+        "columns": "3",
+        "autoRotate": true,
+        "hideArrows": true
+      },
+      "_template": "announcement"
+    },
+    {
+      "layout": {
+        "headerWidth": "full",
+        "height": "standard"
+      },
       "links": [
         {
           "label": "Work",
@@ -12,9 +39,6 @@
         }
       ],
       "_template": "header"
-    },
-    {
-      "_template": "announcement"
     }
   ]
 }

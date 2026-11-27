@@ -1,6 +1,8 @@
 # DALAYON Company Portfolio Handoff
 
-**Status on 26 November 2026.** The Astro site and TinaCMS editor run locally. The private GitHub repository contains the initial Astro starter at `29305f2` on `main`. The Basics starter changes, visual editor, CMS page creation, homepage sections, and draft case study are in the local working tree and need review before they are committed.
+**Status on 27 November 2026.** The Astro site and TinaCMS editor run locally. The current checkout is on `main` at `209970a`. The working tree contains the editor, header, blog, and SEO changes described below. Review the local changes before committing or preparing a Netlify upload.
+
+Keep this handoff current after each meaningful change to editor behavior, the content model, or deployment. Add the newest dated entry at the top of **Change log** with what changed, what was verified and where, and what remains open. Group related edits in one entry. The [README](README.md) holds day-to-day editor and build instructions.
 
 - [DALAYON GitHub repository](https://github.com/Dalayon-Website/company-portfolio)
 - [Astro tutorial and build journal](https://chatgpt.com/space/page_c459cd885f488191a8c61c1c5177d6b8)
@@ -9,7 +11,7 @@
 
 The active Windows checkout is `C:\Users\JMS\Documents\GitHub\company-portfolio`. Open that folder in VS Code and run commands at the root, where `package.json` lives. The verified toolchain is Node.js `24.16.0`, npm `11.14.1`, Astro `7.4.13`, and the official VS Code Astro extension.
 
-Run `npm ci` to install from the lockfile. Start one development session with `npm run dev`. In this checkout, that command launches both Astro and TinaCMS. A fresh clone of the current GitHub `main` contains the Astro starter. Use the active checkout above for the local CMS work until it is committed and pushed.
+Run `npm ci` to install from the lockfile. Start one development session with `npm run dev`. In this checkout, that command launches both Astro and TinaCMS. Use the active checkout above to review the pending changes.
 
 ```powershell
 npm ci
@@ -33,19 +35,32 @@ Paths below are relative to the repository root.
 | `src/content/pages/home.json` | Homepage copy and section order |
 | `src/content/settings/site.json` | Brand, global appearance, and default inquiry email |
 | `src/content/header/` and `src/content/footer/` | Shared Header and Footer sections and links |
-| `src/content/work-index/work.json` | Work index Template and position of the project listing |
+| `src/content/site-pages/work.json` and `src/content/site-pages/blog.json` | Editable Work and Blog index pages |
 | `src/content/site-pages/` and `src/pages/[slug].astro` | Standalone pages created in TinaCMS and their public routes |
 | `src/content/projects/` and `src/content.config.ts` | Markdown case studies and their validation schema |
-| `src/pages/work/` | Work index and generated case study pages |
-| `tina/config.ts`, `src/editor/`, and `astro.editor.config.mjs` | Editor fields, live preview routes, and local development configuration |
+| `src/content/blogs/` and `src/pages/blog/[...slug].astro` | Markdown posts and their public detail pages |
+| `src/pages/work/[...slug].astro` | Public case study detail pages |
+| `src/components/MainHeader.astro`, `src/components/AnnouncementBar.astro`, and `src/scripts/announcement-rotation.js` | Global header rendering and announcement behavior |
+| `tina/config.ts`, `tina/page-groups.tsx`, `tina/section-outline.tsx`, and `src/editor/` | Editor schema, sidebar interactions, and preview routes |
+| `src/lib/seo.ts`, `src/layouts/Layout.astro`, and `astro.config.mjs` | Metadata, canonical URLs, and sitemap configuration |
 
-Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage**, choose **Enter Edit Mode** if prompted, and use **+** and the drag handles to arrange sections. **Save** writes changes to the same files in `src/content/`. Edit the Astro components or CSS to change the design.
+Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage** and choose **Enter Edit Mode** if prompted. Use **Add section** to open the floating picker. Drag sections or blocks within their lists, or open the three-dot menu for **Move up**, **Move down**, and **Remove**. **Save** writes the selected group’s content and order to `src/content/`. Settings groups such as **Appearance** expand inside the current section panel.
 
 Open **Global Settings** to manage branding, colors, typography, page content width, buttons, and the default inquiry email. In a preview, **Template** edits the selected page and **Header** and **Footer** edit shared sections. Published pages opted into navigation appear after the links you arrange in the Header group. Draft and missing site pages are filtered from both menus.
 
 Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Open the saved **About** draft for an example. Turn off **Draft** after approval and select **Show in main navigation** to make the link appear in the site header.
 
 Open **Case studies** to edit the example draft or add a real project. Keep **Draft** enabled during review. Turn it off after approval to include the project in the production site. **Show under Featured work** also puts it in the homepage’s Featured Work section when that section is present. The Contact section shows an email link once an inquiry address is entered.
+
+Open **Pages → Work** or **Pages → Blog** to edit the index. Use **Blogs** for individual posts. Global SEO defaults live under **Global Settings → SEO**. Use **Page settings → SEO** for individual pages, case studies, and posts.
+
+## Performance for new work
+
+- Use Astro markup and CSS for layout and simple transitions. Add browser JavaScript when an interaction needs it, and load it only on pages where that feature is active. Keep Tina editor code in the editor.
+- Keep component scripts small. Reuse existing behavior and clean up listeners, observers, and timers when a component disconnects.
+- Use appropriately sized images for desktop and mobile. Prioritize the first visible Hero image and lazy-load images farther down the page.
+
+Check what each new feature adds to the production build. The full site performance audit is a separate follow-up.
 
 ## Verify the build
 
@@ -57,12 +72,54 @@ npm run build
 npm run preview
 ```
 
-The type check and production build passed during setup. Adding and reordering a homepage section, saving it to disk, and previewing a case study edit were verified. The static build writes to `dist/`. The editor and preview routes are local, and draft pages and case studies stay out of the production build. TinaCMS generates local files under `.tina-local/` and `tina/__generated__/`, which Git ignores.
+The latest type check passed with zero errors or warnings. Local editor checks verified saved section and block order. A temporary production build verified the announcement slider output with the arrows hidden. The standard static build writes to `dist/`. Editor routes are local. Draft pages, case studies, and posts stay out of the production build. Git ignores generated Tina files under `.tina-local/` and `tina/__generated__/`.
+
+For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public origin. Check the generated canonical URLs and sitemap before uploading. The build procedure is in the [README](README.md#build-and-publish).
+
+## Change log
+
+### 2026-11-28 — Preview inspector and history shortcuts
+
+- The toolbar has a Preview inspector toggle beside Desktop and Mobile. It starts on for click-to-edit. Turning it off clears the preview outlines and lets links and controls respond normally. **Ctrl+Shift+I** also toggles it.
+- **Ctrl+Z** and **Ctrl+Y** use builder history from the sidebar or the preview. Focused text fields keep their own undo and redo. Chrome checks covered shortcuts in both frames, Inspector state during live edits and navigation, mobile preview, and playback of the Announcement bar and Slideshow.
+
+### 2026-11-28 — Tina Undo and Redo
+
+- The preview toolbar has Undo and Redo arrows beside Desktop and Mobile. They follow the order of edits across Header, Template, and Footer and also work in Global Settings. Saving keeps the page’s history available. Reset clears the active group’s history, and opening another page starts a fresh history.
+- Chrome checks covered text and rich-text edits, section and block order, visibility, adding a section, removing a block, Save, Reset, and page navigation. The Astro type check and static build passed.
+
+### 2026-11-28 — Tina preview sizes
+
+- The Tina visual editor has **Desktop** and **Mobile** controls above the live preview. Desktop fills the pane. Mobile centers the preview at up to 390 px wide. Chrome verified responsive layouts, keyboard access, continued live editing with unsaved changes when switching sizes, and retention of the selected size when changing pages. The Astro type check and static build passed.
+
+### 2026-11-28 — Slideshow section
+
+- **Template → Add section → Slideshow** adds a page-specific slideshow with reorderable slides. Slides support desktop and mobile images, text, and a button. Layout controls slide height and whether copy sits over or below the image. Playback controls arrows, dots, and optional auto-rotation. Selecting a slide holds it in view in Tina. Local Chrome checks covered save and reload, preview selection, draft-link filtering, manual navigation, swipe, autoplay, pause, and reduced motion. The Announcement bar preview selection still works.
+- Slides with copy over an image now offer **Text position** and **Media overlay**. The section's **Layout → Section width** offers **Edge to edge**. Chrome checks covered the default bottom-left position, original gradient and gutters, independent slide styles, and save and reload on desktop and mobile.
+
+### 2026-11-28 — Hero section
+
+- The Hero uses a shared Astro component across page templates. Tina groups both buttons, responsive images, layout and typography, and color overrides inside the Hero panel. An image can sit below the text or on either side on desktop. The existing homepage heading, copy, and Work button are the defaults. Chrome verified uploads, live preview, filtered draft links, save and reload, and the desktop and mobile image layouts in an isolated copy. Astro’s type check and static build passed.
+- Banner is an optional Hero image layout. It uses the existing desktop and mobile images with a full-width cover, minimum height, horizontal and vertical content placement, and solid or gradient media overlay. Full screen on the first section accounts for the header and announcement bar. Verified conditional controls, save and reload, live header height changes, mobile and desktop image selection, keyboard focus, and long content expanding the Banner.
+- Hero images now use Banner by default. Saved image layouts take precedence, and a Hero without an image displays as text. Chrome verified the automatic Banner on upload, overlay controls, mobile rendering, and saving an explicit Below text layout.
+
+### 2026-11-27 — Visual builder, Announcement bar, and saved order
+
+- The global Header and Footer surround the page-specific Template. Main header has Logo, Menu, Appearance, and Colors settings. Announcement bar has its own section and supports Slider or Grid. Slider autoplay runs in Tina’s preview, and Next and Previous restart the timer. **Hide navigation arrows** keeps autoplay available. With autoplay off and arrows hidden, the bar shows every message.
+- Moving a section or block now enables Save. In an isolated local editor, moving and saving Header and Template sections and dragging an announcement block preserved order after reload. A pending Header move also survived saving the Template first.
+- Work moved into Pages while retaining `/work/`. The Blog index and Blogs collection have separate editing paths. Local checks verified that published posts appear in the build and sitemap and drafts are excluded.
+- Browser checks covered the floating Add section picker, inline settings, announcement autoplay and reduced motion. The latest work is ready for local review. Git and Netlify release verification is pending.
+- Section rows are inset under their group headings and use stronger title weight. Nested blocks have a deeper indent, a light blue tint, and a stronger guide line. Checked the outline, block and section editing, hidden and drag-target styles, and the Add section picker in the local editor at 850px and 1500px viewport widths.
+- The live preview outlines the section or block being edited in blue and labels it with the sidebar name. The label follows the selection while scrolling and updates as block text changes. Returning to the outline marks the last edited row. Local browser checks at 850px and 1450px covered the Announcement bar, individual messages, a header link, a Template section, and Footer content.
+- Hovering over a section or editable block in the Tina preview shows its sidebar name on a blue outline before it is selected. The active selection stays visible while hovering another item, and the hover label clears when the pointer leaves the preview. Local browser checks at 1100px and 1450px covered the Announcement bar and its messages, a header link, the Hero, and the footer. The public page has no editor labels.
+- The three-dot actions for sections and blocks now open in a floating dropdown anchored to the button. Opening it keeps the outline rows in place. Local browser checks at 850px and 1450px covered placement, keyboard focus, dismissal, moving a section, and removing a block without saving the test changes. The Add section picker still passed its layout and dismissal checks.
+- Dragging from the grip now shows the entire section or block row attached to the pointer. Local Chrome checks at 850px and 1450px verified the full-row drag image, reordering a Template section and an announcement block, and the enabled Save button.
+- The global Footer now has a Main footer with Brand, Explore, and Contact, plus a Footer utilities row with Copyright, Policy links, and Social links. Explore starts with Work, Services, and Blog. Use Layout, Colors, and Spacing for section overrides. Contact uses its saved destination or an inquiry email. Unconfigured contact, policy, and social items stay hidden on the public site. Local browser checks covered nested editing, preview selection, reordering with save and reload, and the shared layout across Home, Work, Services, and Blog at desktop and mobile widths.
 
 ## Next developer session
 
 - [ ] Add approved homepage copy and DALAYON’s inquiry email.
 - [ ] Add one approved case study with a cover image, useful alt text, and the project outcome. Check its card, detail page, and mobile layout.
 - [ ] Review the working tree, run the type check and production build, then commit and push the approved changes.
-- [ ] Produce a hosted preview from GitHub and test the visitor path from the homepage through the case study to Contact.
+- [ ] Rebuild with the intended Netlify origin, then test the sitemap and the visitor path from the homepage through the case study to Contact in the next hosted preview.
 - [ ] If DALAYON staff need browser access from their own computers, set up authenticated hosted editing and verify how a saved edit reaches GitHub and triggers a new build.

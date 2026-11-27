@@ -1,7 +1,7 @@
 export const headerDocument = 'src/content/header/header.json';
 export const footerDocument = 'src/content/footer/footer.json';
 export const homeDocument = 'src/content/pages/home.json';
-export const workDocument = 'src/content/work-index/work.json';
+const editorCollections = { 'site-pages': 'pages', projects: 'work', blogs: 'blog' } as const;
 
 export function contentPath(path: string) {
   return path.replaceAll('\\', '/').match(/(?:^|\/)(src\/content\/.*)$/)?.[1];
@@ -9,11 +9,10 @@ export function contentPath(path: string) {
 
 export function templatePreviewPath(document: string) {
   if (document === homeDocument) return '/_cms/home';
-  if (document === workDocument) return '/_cms/work';
-  const entry = document.match(/^src\/content\/(site-pages|projects)\/(.+)\.(?:json|md)$/);
+  const entry = document.match(/^src\/content\/(site-pages|projects|blogs)\/(.+)\.(?:json|md)$/);
   if (!entry) return undefined;
   const [, collection, slug] = entry;
-  return '/_cms/' + (collection === 'site-pages' ? 'pages/' : 'work/') + slug.split('/').map(encodeURIComponent).join('/');
+  return '/_cms/' + editorCollections[collection as keyof typeof editorCollections] + '/' + slug.split('/').map(encodeURIComponent).join('/');
 }
 
 export type EditorPage = {

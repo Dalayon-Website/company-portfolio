@@ -23,6 +23,12 @@
       "heading": "banner",
       "image": "/uploads/Desktop___Cream_ticket.png",
       "_template": "image"
+    },
+    {
+      "slides": [
+        {}
+      ],
+      "_template": "slideshow"
     }
   ]
 }

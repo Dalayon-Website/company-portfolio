@@ -12,7 +12,7 @@ const activeGroup = route === '/_cms/header' ? 'header' : route === '/_cms/foote
 const { data: { page } } = await getHomepage(activeGroup === 'template');
 ---
 
-<PagePreview title={page.title} activeGroup={activeGroup}>
+<PagePreview page={page} activeGroup={activeGroup}>
   <TinaIsland name="home" wrapper={islands.home.wrapper} primary={activeGroup === 'template'}>
     <HomeSections data={page} />
   </TinaIsland>

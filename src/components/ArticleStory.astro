@@ -1,0 +1,37 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import { sectionImagePath } from '../lib/section-media';
+
+interface Props {
+  entry: {
+    title: string;
+    hideTitle?: boolean | null;
+    summary: string;
+    cover?: string | null;
+    coverAlt?: string | null;
+    draft?: boolean | null;
+    date?: Date | string | null;
+    body?: unknown;
+  };
+  index: { href: string; label: string };
+}
+
+const { entry, index } = Astro.props;
+const cover = sectionImagePath(entry.cover);
+const date = entry.date ? new Date(entry.date) : undefined;
+const postDate = date && !Number.isNaN(date.getTime()) ? date : undefined;
+---
+
+<article class="article-story">
+  <a href={index.href}>{index.label}</a>
+  <h1 class:list={[{ 'visually-hidden': entry.hideTitle }]} data-tina-field={tinaField(entry, 'title') || undefined}>{entry.title}</h1>
+  {entry.draft && <p class="draft-label">Draft</p>}
+  {postDate && <time datetime={postDate.toISOString()} data-tina-field={tinaField(entry, 'date') || undefined}>
+    {new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(postDate)}
+  </time>}
+  <p data-tina-field={tinaField(entry, 'summary') || undefined}>{entry.summary}</p>
+  {cover && <img src={cover} alt={entry.coverAlt ?? ''} data-tina-field={tinaField(entry, 'cover') || undefined} />}
+  <div data-tina-field={tinaField(entry, 'body') || undefined}>
+    <slot />
+  </div>
+</article>

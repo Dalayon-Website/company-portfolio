@@ -1,5 +1,6 @@
 {
   "title": "Work",
+  "draft": false,
   "sections": [
     {
       "_template": "listing",

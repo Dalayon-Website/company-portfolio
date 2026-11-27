@@ -12,21 +12,39 @@ From the project root, run:
 
 Use the port printed by Astro if it differs. Choose **Enter Edit Mode** to start editing.
 
+Use **Desktop** or **Mobile** above the live preview to check both layouts while editing. Mobile uses a centered 390 px preview when space is available.
+
+Use **Undo** and **Redo** beside the preview size controls to step through your edits. **Save** keeps the current history. Click **Save** again to write an undo or redo to the content files. Opening another page starts a fresh history, and **Reset** clears the selected group’s history.
+
+Press **Ctrl+Z** to undo and **Ctrl+Y** to redo builder edits from the preview or sidebar. Text fields retain their own editing shortcuts while focused.
+
+The **Preview inspector** is on by default. Click an outlined section or block to open its settings. Use the pointer icon beside **Desktop / Mobile** or press **Ctrl+Shift+I** to turn the inspector off and try links and controls in the preview.
+
+The main menu groups Homepage under **Main page**, Pages, Case studies, and Blogs under **Pages**, and Header, Footer, and Global Settings under **Global**. The **Site** menu holds the Media Manager.
+
 ## Edit a page template
 
-Choose a page or case study in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes. Manage pages, case studies, and Global Settings from Tina’s main menu.
+Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes. Manage collections from Tina’s main menu.
 
-Selecting a section or block opens its settings in the sidebar. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
+Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Appearance** or **Layout & typography** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
 
-The Work index has a **Project listing** section that displays published case studies. Each case study has a **Case study story** section that displays the title, summary, cover, and **Story content** from that case study.
+Open **Pages → Work** to edit the `/work/` index. Its **Project listing** section displays published case studies. Each case study has a **Case study story** section that displays its title, summary, cover, and **Story content**.
 
 ## Adjust an individual section
 
 Open a section under **Sections**. In **Layout & typography**, use **Use global default** where offered to inherit the site-wide setting. An explicit value applies to the selected section. Media uses the available width on small screens. Hero and Call to Action can use either global button style.
 
+Open **Homepage → Template → Hero** to edit the heading, introduction, and supporting text. Use **Buttons** to set a primary destination and an optional second button. The primary button defaults to Work when its destination is blank. Under **Image**, select a desktop image and an optional mobile crop. **Layout & typography** controls image placement, text alignment, width, and spacing. **Colors** gives this hero its own background and text colors when you set an override.
+
+Hero images appear behind the text by default. Use **Layout & typography → Image layout** to choose **Below text** or a split layout. In Banner, set **Minimum height**, **Horizontal position**, and **Vertical position**. With an image selected, use **Colors → Media overlay** for a solid tint or gradient. The first section’s **Full screen** height includes the space used by the header and announcement bar. A Banner with no image displays as a text Hero.
+
 ## Add a new section type
 
 Use **Add section** in the **Template** group to insert an existing section. For Image and Gallery, choose your images in the media picker and provide alt text for meaningful images. In Call to Action, enter the button label and a site path or HTTPS destination.
+
+Choose **Slideshow** to add a set of slides to the current page. Under **Slides**, add and reorder the images, optional mobile crops, headings, text, and buttons. **Layout** controls the slide height and puts copy over or below the image. **Playback** sets the navigation and optional auto-rotation. Selecting a slide in the outline holds it in view while you edit.
+
+Open a slide with copy over an image to see **Text position** and **Media overlay**. The defaults place copy at the bottom left over the original gradient. Choose **Solid** or **Gradient** for a custom color and opacity, or choose **Off** to remove the tint. Use **Slideshow → Layout → Section width → Edge to edge** to extend the whole slideshow across the page.
 
 To extend the page Template menu, add a section template in `tina/page-sections.ts`, include its template name and saved fields in `src/content.config.ts`, and render it in `src/components/HomeSections.astro` or a component it uses. Use the same template name in all three places. Restart the local dev command if the editor still shows the previous schema.
 
@@ -36,7 +54,13 @@ Open **Global Settings** in TinaCMS. **Brand** contains the site name, logo, and
 
 Under **Buttons**, open **Primary** or **Secondary** to set background, text, and border colors. Use the palette or set a custom color with the picker or a hex code. Clear the custom color to use the palette selection again.
 
-Open **Header** or **Footer** from a page preview to edit the group across the site. In **Main header**, arrange **Header links** or add an **Announcement bar** to the group. In **Main footer**, manage footer text, links, and social links. For each link, enter a label and choose a published page or enter its destination manually. Social links use full HTTPS addresses.
+Open **Header** or **Footer** from a page preview to edit the group across the site. In **Main header**, arrange **Header links** or add an **Announcement bar** to the group.
+
+Under **Footer → Main footer**, edit **Brand**, **Explore**, and **Contact**, or add another link column or text block. Brand uses the logo or site name from Global Settings. Contact uses its own destination or email, then the default inquiry email. Under **Footer utilities**, edit the copyright notice, policy links, and social links. The copyright notice defaults to the current year and site name. The public footer shows Contact and link blocks once they have usable destinations. Choose a published page or enter a destination for each link. Social links use full HTTPS addresses.
+
+The **Main header** panel groups logo position, menu layout and links, appearance, and color overrides. Upload the logo and set its desktop and mobile heights in **Global Settings → Brand**. Select **Second row** in the Menu panel to access second-row colors and the divider between rows.
+
+In **Header → Announcement bar**, add and reorder messages and give them optional destinations. Open **Display** and choose **Slider** or **Grid**. With Slider, enable automatic rotation, set the interval, or hide the arrows. Using an arrow restarts the timer when autoplay is on. Hiding the arrows with autoplay off shows every message. Selecting an individual announcement in the editor holds it in view while you edit. Grid shows up to three columns and stacks on small screens.
 
 The header lists your links first, followed by published pages opted into **Show in main navigation**. The outline marks those pages **Automatic**. Choose **Add to list** to edit the link or reorder it, then save the Header group. To remove an automatic link, turn off **Show in main navigation** for that page. Links to draft or missing site pages stay hidden. Set the default inquiry email under **Global Settings → Contact**. A Contact section’s own email takes precedence.
 
@@ -52,9 +76,30 @@ Open **Case studies** in the editor menu. Add the project title, summary, and st
 
 The example case study is a draft for trying the editor. Replace it with approved work before publishing.
 
+## Edit blog posts
+
+Open **Blogs** in the main menu and choose **Add File**. Enter a title, summary, and post content. You can also add a cover image and SEO overrides. Turn off **Draft** when the post is ready for the public build. Published posts appear at `/blog/<slug>/` and in date order on `/blog/`.
+
+The example blog post is a draft for trying the editor.
+
+Open **Pages → Blog** to edit the index and its **Blog listing** section. Enable **Show in main navigation** there to add Blog to the global header.
+
+## Edit SEO metadata
+
+In **Global Settings → SEO**, set the default meta description and social sharing image. On any page, case study, or blog post, open **Page settings → SEO** to override the title, description, or image. Clear a field to use its fallback. The SEO title updates the browser tab and metadata. It leaves the page heading and navigation label as entered. Case studies and blog posts fall back to their summary and cover before using the global defaults.
+
 ## Build and publish
 
     npm run build
     npm run preview
 
-The build writes the public static site to dist/. Local editor tools, draft pages, and draft case studies are excluded. TinaCMS saves edits under src/content/ for review and commit through Git. Staff access to a hosted editor would need a hosted TinaCMS setup and a GitHub connection.
+The build writes the public static site to dist/. Local editor tools and draft content are excluded. TinaCMS saves edits under src/content/ for review and commit through Git. Staff access to a hosted editor would need a hosted TinaCMS setup and a GitHub connection.
+
+For a production build, set `SITE_URL` to the final site origin. Netlify-hosted production builds use Netlify’s `URL` when `SITE_URL` is unset. For a manual production upload from PowerShell, set the origin before building:
+
+```powershell
+$env:SITE_URL = 'https://your-production-domain.example'
+npm run build
+```
+
+With a production origin, Astro generates canonical URLs, absolute social sharing image URLs, and a sitemap linked in `robots.txt`. Builds without a production origin and Netlify preview builds emit `noindex` and omit the sitemap. For a manual preview, build with `SITE_URL` unset.

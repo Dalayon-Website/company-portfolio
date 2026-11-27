@@ -1,0 +1,20 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import ArticleStory from '../components/ArticleStory.astro';
+import HomeSections from '../components/HomeSections.astro';
+import { defaultStorySections } from '../lib/page-sections';
+import type { EditorBlogData, EditorProjectData } from './data';
+
+interface Props {
+  entry: EditorProjectData | EditorBlogData;
+  index: { href: string; label: string };
+}
+
+const { entry, index } = Astro.props;
+---
+
+<HomeSections data={{ ...entry, sections: entry.sections ?? defaultStorySections }} showTitle>
+  <ArticleStory entry={entry} index={index} slot="story">
+    <TinaMarkdown content={entry.body} />
+  </ArticleStory>
+</HomeSections>

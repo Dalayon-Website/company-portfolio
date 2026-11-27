@@ -1,13 +1,13 @@
 import type { QueryResult } from '@tinacms/astro/data';
 import type { IslandRegistry } from '@tinacms/astro/experimental';
-import type { FooterGroupQuery, HeaderGroupQuery, PageQuery, ProjectQuery, SitePageQuery, SiteSettingsQuery, WorkPageQuery } from '../../tina/__generated__/types';
+import type { BlogQuery, FooterGroupQuery, HeaderGroupQuery, PageQuery, ProjectQuery, SitePageQuery, SiteSettingsQuery } from '../../tina/__generated__/types';
 import HomeSections from '../components/HomeSections.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { siteSettings } from '../lib/site-settings';
-import EditorProject from './EditorProject.astro';
+import EditorArticle from './EditorArticle.astro';
 import SettingsBody from './SettingsBody.astro';
-import { getFooterGroup, getHeaderGroup, getHomepage, getProject, getSitePage, getSiteSettings, getWorkIndex } from './data';
+import { getBlogPost, getFooterGroup, getHeaderGroup, getHomepage, getProject, getSitePage, getSiteSettings } from './data';
 
 export const islands = {
   home: {
@@ -30,7 +30,11 @@ export const islands = {
     fetch: () => getFooterGroup(),
     component: SiteFooter,
     wrapper: { tag: 'div' },
-    propsFromData: (result) => ({ group: (result as QueryResult<FooterGroupQuery>).data.footerGroup }),
+    propsFromData: (result) => ({
+      group: (result as QueryResult<FooterGroupQuery>).data.footerGroup,
+      settings: siteSettings,
+      preview: true,
+    }),
   },
   'site-settings': {
     fetch: () => getSiteSettings(),
@@ -47,16 +51,22 @@ export const islands = {
       showTitle: true,
     }),
   },
-  'work-index': {
-    fetch: () => getWorkIndex(),
-    component: HomeSections,
-    wrapper: { tag: 'main' },
-    propsFromData: (result) => ({ data: (result as QueryResult<WorkPageQuery>).data.workPage, showTitle: true }),
-  },
   project: {
     fetch: (_request, params) => getProject(params.get('slug') ?? ''),
-    component: EditorProject,
+    component: EditorArticle,
     wrapper: { tag: 'main' },
-    propsFromData: (result) => ({ project: (result as QueryResult<ProjectQuery>).data.project }),
+    propsFromData: (result) => ({
+      entry: (result as QueryResult<ProjectQuery>).data.project,
+      index: { href: '/work/', label: 'All work' },
+    }),
+  },
+  blog: {
+    fetch: (_request, params) => getBlogPost(params.get('slug') ?? ''),
+    component: EditorArticle,
+    wrapper: { tag: 'main' },
+    propsFromData: (result) => ({
+      entry: (result as QueryResult<BlogQuery>).data.blog,
+      index: { href: '/blog/', label: 'All posts' },
+    }),
   },
 } satisfies IslandRegistry;

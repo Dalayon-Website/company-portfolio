@@ -6,9 +6,6 @@ const primaryForm = { priority: 'primary' } as const;
 export const getHomepage = (primary = true) =>
   requestWithMetadata(client.queries.page({ relativePath: 'home.json' }), primary ? primaryForm : undefined);
 
-export const getWorkIndex = () =>
-  requestWithMetadata(client.queries.workPage({ relativePath: 'work.json' }), primaryForm);
-
 export const getHeaderGroup = (primary = false) =>
   requestWithMetadata(client.queries.headerGroup({ relativePath: 'header.json' }), primary ? primaryForm : undefined);
 
@@ -24,4 +21,8 @@ export const getSitePage = (slug: string) =>
 export const getProject = (slug: string) =>
   requestWithMetadata(client.queries.project({ relativePath: slug + '.md' }), primaryForm);
 
+export const getBlogPost = (slug: string) =>
+  requestWithMetadata(client.queries.blog({ relativePath: slug + '.md' }), primaryForm);
+
 export type EditorProjectData = Awaited<ReturnType<typeof getProject>>['data']['project'];
+export type EditorBlogData = Awaited<ReturnType<typeof getBlogPost>>['data']['blog'];

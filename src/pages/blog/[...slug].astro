@@ -1,0 +1,27 @@
+---
+import { render } from 'astro:content';
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import ArticleStory from '../../components/ArticleStory.astro';
+import HomeSections from '../../components/HomeSections.astro';
+import { defaultStorySections } from '../../lib/page-sections';
+import { getBlogPosts } from '../../lib/blogs';
+
+export const getStaticPaths = (async () => {
+  const posts = await getBlogPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}) satisfies GetStaticPaths;
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+
+<Layout page={post.data} includeSiteName>
+  <main>
+    <HomeSections data={{ ...post.data, sections: post.data.sections ?? defaultStorySections }} showTitle>
+      <ArticleStory entry={post.data} index={{ href: '/blog/', label: 'All posts' }} slot="story">
+        <Content />
+      </ArticleStory>
+    </HomeSections>
+  </main>
+</Layout>

@@ -1,8 +1,11 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
-import ProjectList from './ProjectList.astro';
+import ContentList from './ContentList.astro';
+import HeroSection from './HeroSection.astro';
 import SectionPhoto from './SectionPhoto.astro';
-import { getProjects } from '../lib/projects';
+import SlideshowSection from './SlideshowSection.astro';
+import { getProjects, projectPath } from '../lib/projects';
+import { blogPostPath, getBlogPosts } from '../lib/blogs';
 import { getSectionType, type PageTemplate } from '../lib/page-sections';
 import { getSectionStyles } from '../lib/section-layout';
 import { isExternalSiteLink, isInternalSiteLink } from '../lib/site-links';
@@ -16,14 +19,20 @@ interface Props {
 }
 
 const { data, showTitle = false, inquiryEmail = siteSettings.navigation?.inquiryEmail } = Astro.props;
-const sections = (data.sections ?? []).flatMap((section) => {
+const sections = (data.sections ?? []).flatMap((section, sectionIndex) => {
   if (!section || section.hidden) return [];
-  return [{ section, type: getSectionType(section) }];
+  return [{ section, sectionIndex, type: getSectionType(section) }];
 });
 const storyIndex = Astro.slots.has('story') ? sections.findIndex(({ type }) => type === 'story') : -1;
-const titleIndex = storyIndex >= 0 ? storyIndex : sections.findIndex(({ type }) => type === 'hero' || type === 'listing');
-const projects = sections.some(({ type }) => type === 'work' || type === 'listing') ? await getProjects() : [];
-const featured = projects.filter(({ data }) => data.featured);
+const titleIndex = storyIndex >= 0 ? storyIndex : sections.findIndex(({ type }) => type === 'hero' || type === 'listing' || type === 'posts');
+const [projects, posts] = await Promise.all([
+  sections.some(({ type }) => type === 'work' || type === 'listing') ? getProjects() : [],
+  sections.some(({ type }) => type === 'posts') ? getBlogPosts() : [],
+]);
+const projectLinks = projects.map((project) => ({ ...project.data, href: projectPath(project) }));
+const featured = projectLinks.filter(({ featured }) => featured);
+const postLinks = posts.map((post) => ({ ...post.data, href: blogPostPath(post) }));
+const emptyProjects = 'Case studies will appear here as they are published.';
 ---
 
 {titleIndex === -1 && (showTitle && !data.hideTitle ? (
@@ -31,7 +40,7 @@ const featured = projects.filter(({ data }) => data.featured);
     <h1 data-tina-field={tinaField(data, 'title') || undefined}>{data.title}</h1>
   </div>
 ) : <h1 class="visually-hidden">{data.title ?? 'DALAYON'}</h1>)}
-{sections.map(({ section, type }, index) => {
+{sections.map(({ section, type, sectionIndex }, index) => {
   const styles = getSectionStyles(section.layout);
   if (type === 'story') return index === storyIndex && (
     <section class="section page-section project-story" style={styles} data-tina-field={tinaField(section) || undefined}>
@@ -40,6 +49,9 @@ const featured = projects.filter(({ data }) => data.featured);
   );
 
   const Heading = index === titleIndex ? 'h1' : 'h2';
+  if (type === 'hero') return <HeroSection section={section} heading={Heading} first={index === 0} />;
+  if (type === 'slideshow') return <SlideshowSection section={section} sectionIndex={sectionIndex} first={index === 0} />;
+
   const email = section.email?.trim() || inquiryEmail?.trim();
   const href = section.buttonHref?.trim();
   const photos = (section.photos ?? []).filter((photo): photo is SectionPhotoData => Boolean(photo && !photo.hidden && sectionImagePath(photo.image)));
@@ -47,7 +59,6 @@ const featured = projects.filter(({ data }) => data.featured);
   return (
     <section
       class:list={['section', 'page-section', {
-        hero: type === 'hero',
         'section-cta': type === 'cta',
         'section-with-gap': styles['--section-gap'],
       }]}
@@ -55,23 +66,21 @@ const featured = projects.filter(({ data }) => data.featured);
       data-tina-field={tinaField(section) || undefined}
     >
       {section.eyebrow?.trim() && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}>{section.eyebrow}</p>}
-      <Heading class:list={[{ 'visually-hidden': type === 'listing' && index === titleIndex && data.hideTitle }]} data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</Heading>
+      <Heading class:list={[{ 'visually-hidden': (type === 'listing' || type === 'posts') && index === titleIndex && data.hideTitle }]} data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</Heading>
       {section.body && <p class="section-copy" data-tina-field={tinaField(section, 'body') || undefined}>{section.body}</p>}
       {section.supportingText?.trim() && <p class="section-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}>{section.supportingText}</p>}
-      {type === 'hero' && section.buttonLabel && (
-        <a class:list={buttonClass} href="/work/" data-tina-field={tinaField(section, 'buttonLabel') || undefined}>{section.buttonLabel}</a>
-      )}
       {type === 'image' && <SectionPhoto photo={section} />}
       {type === 'gallery' && photos.length > 0 && (
         <div class="section-gallery" data-tina-field={tinaField(section, 'photos') || undefined}>
-          {photos.map((photo) => <SectionPhoto photo={photo} />)}
+          {photos.map((photo) => <SectionPhoto photo={photo} block />)}
         </div>
       )}
       {type === 'cta' && href && (isInternalSiteLink(href) || isExternalSiteLink(href)) && section.buttonLabel?.trim() && (
         <a class:list={buttonClass} href={href} data-tina-field={tinaField(section, 'buttonLabel') || undefined}>{section.buttonLabel}</a>
       )}
-      {type === 'work' && <ProjectList projects={featured} />}
-      {type === 'listing' && <ProjectList projects={projects} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
+      {type === 'work' && <ContentList entries={featured} emptyMessage={emptyProjects} />}
+      {type === 'listing' && <ContentList entries={projectLinks} emptyMessage={emptyProjects} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
+      {type === 'posts' && <ContentList entries={postLinks} emptyMessage="No blog posts yet." heading={Heading === 'h1' ? 'h2' : 'h3'} />}
       {type === 'contact' && email && (
         <a href={`mailto:${email}`} data-tina-field={tinaField(section, 'email') || undefined}>{email}</a>
       )}

@@ -21,6 +21,7 @@ export default defineConfig({
           injectRoute({ pattern: '/_cms/work', entrypoint: './src/editor/WorkPreview.astro' });
           injectRoute({ pattern: '/_cms/page-options', entrypoint: './src/editor/page-options.ts' });
           injectRoute({ pattern: '/_cms/work/[...slug]', entrypoint: './src/editor/ProjectPreview.astro' });
+          injectRoute({ pattern: '/_cms/blog/[...slug]', entrypoint: './src/editor/BlogPreview.astro' });
           injectRoute({ pattern: '/tina-island/[name]', entrypoint: './src/editor/island-route.ts' });
         },
       },

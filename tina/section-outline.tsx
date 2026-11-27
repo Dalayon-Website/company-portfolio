@@ -1,9 +1,9 @@
-import React, { useCallback, useId, useRef, useState, useSyncExternalStore, type DragEvent, type RefObject } from 'react';
-import type { AnyField, Form } from 'tinacms';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type RefObject } from 'react';
+import { useFormPortal, type AnyField, type Form } from 'tinacms';
 import { getAutomaticHeaderLinks, internalLinkPath, type SiteLink } from '../src/lib/site-links';
 import { outlineStyles } from './section-outline-styles';
 
-type Group = { label: string; form?: Form };
+type Group = { label: string; form?: Form; selectedPath?: string };
 type SelectField = (form: Form, path?: string) => void;
 type Item = Record<string, unknown> & { _template?: string };
 type SectionTemplate = { label?: string; fields: AnyField[]; defaultItem?: Item | (() => Item) };
@@ -44,8 +44,109 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function blockKind(field: string) {
+  if (field === 'photos') return 'Image';
+  if (field === 'messages') return 'Announcement';
+  if (field === 'slides') return 'Slide';
+  return 'Link';
+}
+
+function blockLabel(field: AnyField, index: number, block: Item) {
+  if (field.templates) return text(block.heading) || field.templates[block._template ?? '']?.label || 'Block ' + (index + 1);
+  if (field.name === 'slides') return text(block.heading) || text(block.alt) || 'Slide ' + (index + 1);
+  return text(block.label) || text(block.text) || text(block.caption) || text(block.alt) || blockKind(field.name) + ' ' + (index + 1);
+}
+
+export function outlineItemLabel(form: Form, path: string) {
+  const parts = path.split('.');
+  let fields = form.fields;
+  let parent = form.values;
+  let label: string | undefined;
+  for (let offset = 0; offset < parts.length; offset += 2) {
+    const field = fields.find(({ name }) => name === parts[offset]);
+    const index = Number(parts[offset + 1]);
+    const item = field && items(parent?.[field.name])[index];
+    if (!field || !item) return undefined;
+    const template = field.templates?.[item._template ?? ''];
+    label = offset === 0 ? template?.label ?? 'Section ' + (index + 1) : blockLabel(field, index, item);
+    fields = template?.fields ?? field.fields ?? [];
+    parent = item;
+  }
+  return label;
+}
+
+export function showSectionField(section: Item, name: string) {
+  if (section._template !== 'footer' || !['text', 'links', 'socialLinks'].includes(name)) return true;
+  const value = section[name];
+  return Array.isArray(value) ? value.length > 0 : Boolean(text(value));
+}
+
 function move(form: Form, path: string, from: number, to: number, count: number) {
   if (from >= 0 && from < count && to >= 0 && to < count && from !== to) form.mutators.move(path, from, to);
+}
+
+function useFloatingPopover(align: 'start' | 'end', ready = true) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
+
+  const close = useCallback(() => {
+    if (popover.current?.matches(':popover-open')) popover.current.hidePopover();
+  }, []);
+
+  useLayoutEffect(() => {
+    const menu = popover.current;
+    if (!menu) return;
+    const sync = () => setOpen(menu.matches(':popover-open'));
+    menu.addEventListener('toggle', sync);
+    return () => menu.removeEventListener('toggle', sync);
+  }, [ready]);
+
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const menu = popover.current;
+    if (!open || !button || !menu) return;
+
+    const position = () => {
+      const gap = 6;
+      const edge = 8;
+      const { clientHeight, clientWidth } = document.documentElement;
+      const { top, bottom, left, right } = button.getBoundingClientRect();
+      if (bottom <= 0 || top >= clientHeight) {
+        close();
+        return;
+      }
+      const above = top - gap - edge;
+      const below = clientHeight - bottom - gap - edge;
+      const naturalHeight = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
+      const showBelow = naturalHeight <= below || below >= above;
+
+      menu.style.maxHeight = Math.max(0, showBelow ? below : above) + 'px';
+      menu.style.top = (showBelow ? bottom + gap : top - gap - menu.offsetHeight) + 'px';
+      const menuLeft = align === 'end' ? right - menu.offsetWidth : left;
+      menu.style.left = Math.max(edge, Math.min(menuLeft, clientWidth - menu.offsetWidth - edge)) + 'px';
+      menu.style.visibility = 'visible';
+    };
+    const followScroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(button)) position();
+    };
+    const visibility = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) close(); });
+    visibility.observe(button);
+    position();
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', followScroll, true);
+    window.addEventListener('blur', close);
+    return () => {
+      visibility.disconnect();
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', followScroll, true);
+      window.removeEventListener('blur', close);
+      menu.style.removeProperty('visibility');
+    };
+  }, [align, close, open]);
+
+  return { id, trigger, popover, open, close };
 }
 
 interface RowProps {
@@ -60,21 +161,21 @@ interface RowProps {
   drag: Drag;
   editable?: boolean;
   hidden?: boolean;
+  selected?: boolean;
   children?: React.ReactNode;
 }
 
-function OutlineRow({ form, path, index, count, label, subtitle, warning, select, drag, editable = true, hidden = false, children }: RowProps) {
+function OutlineRow({ form, path, index, count, label, subtitle, warning, select, drag, editable = true, hidden = false, selected = false, children }: RowProps) {
   const [isTarget, setTarget] = useState(false);
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const actionsId = useId();
+  const actions = useFloatingPopover('end');
+  const row = useRef<HTMLDivElement>(null);
   const warningId = useId();
-  const actionsButton = useRef<HTMLButtonElement>(null);
   const itemPath = path + '.' + index;
   const itemLabel = subtitle ? label + ' ' + subtitle : label;
   const isSameList = () => drag.current?.formId === form.id && drag.current?.list === path;
   const moveTo = (from: number, to: number) => {
     if (from === to) return;
-    setActionsOpen(false);
+    actions.close();
     move(form, path, from, to, count);
     select(form, '');
   };
@@ -87,13 +188,8 @@ function OutlineRow({ form, path, index, count, label, subtitle, warning, select
   };
 
   return (
-    <li className="dalayon-outline-item" onKeyDown={(event) => {
-      if (event.key !== 'Escape' || !actionsOpen) return;
-      event.stopPropagation();
-      setActionsOpen(false);
-      actionsButton.current?.focus();
-    }}>
-      <div className="dalayon-outline-row" data-drop-target={isTarget} data-hidden={hidden}
+    <li className="dalayon-outline-item">
+      <div ref={row} className="dalayon-outline-row" data-drop-target={isTarget} data-hidden={hidden} data-selected={selected}
         onDragOver={(event) => {
           if (!isSameList()) return;
           event.preventDefault();
@@ -109,11 +205,16 @@ function OutlineRow({ form, path, index, count, label, subtitle, warning, select
               drag.current = { formId: form.id, list: path, index };
               event.dataTransfer.setData('text/plain', itemLabel);
               event.dataTransfer.effectAllowed = 'move';
+              if (row.current) {
+                const { left, top } = row.current.getBoundingClientRect();
+                event.dataTransfer.setDragImage(row.current, event.clientX - left, event.clientY - top);
+              }
             }}
             onDragEnd={() => { drag.current = null; setTarget(false); }}
           >⠿</span>
         )}
         <button type="button" disabled={!editable} aria-label={'Edit ' + itemLabel} className="dalayon-outline-edit"
+          aria-current={selected ? 'true' : undefined}
           aria-describedby={warning ? warningId : undefined}
           onClick={() => select(form, itemPath)}
         >
@@ -130,36 +231,39 @@ function OutlineRow({ form, path, index, count, label, subtitle, warning, select
             {hidden && <path d="m3 3 18 18" />}
           </svg>
         </button>
-        <button type="button" ref={actionsButton} className="dalayon-outline-actions" aria-label={'Actions for ' + itemLabel}
-          aria-expanded={actionsOpen} aria-controls={actionsId} onClick={() => setActionsOpen(!actionsOpen)}
+        <button type="button" ref={actions.trigger} className="dalayon-outline-actions" aria-label={'Actions for ' + itemLabel}
+          aria-expanded={actions.open} aria-controls={actions.id} popoverTarget={actions.id}
         >⋯</button>
       </div>
-      <Disclosure id={actionsId} open={actionsOpen}>
-        <div className="dalayon-outline-row-menu">
-          <button type="button" disabled={index === 0} onClick={() => { moveTo(index, index - 1); actionsButton.current?.focus(); }}>Move up</button>
-          <button type="button" disabled={index === count - 1} onClick={() => { moveTo(index, index + 1); actionsButton.current?.focus(); }}>Move down</button>
-          <button type="button" className="dalayon-outline-remove" onClick={() => {
-            setActionsOpen(false);
-            form.mutators.remove(path, index);
-            select(form, '');
-          }}>Remove</button>
-        </div>
-      </Disclosure>
+      <div id={actions.id} ref={actions.popover} popover="auto" className="dalayon-outline-row-menu" role="group"
+        aria-label={'Actions for ' + itemLabel}>
+        <button type="button" disabled={index === 0} onClick={() => { moveTo(index, index - 1); actions.trigger.current?.focus(); }}>Move up</button>
+        <button type="button" disabled={index === count - 1} onClick={() => { moveTo(index, index + 1); actions.trigger.current?.focus(); }}>Move down</button>
+        <button type="button" className="dalayon-outline-remove" onClick={() => {
+          actions.close();
+          form.mutators.remove(path, index);
+          select(form, '');
+        }}>Remove</button>
+      </div>
       {children}
     </li>
   );
 }
 
-function NestedList({ section, sectionIndex, field, form, select, drag, publishedPaths, automaticHeaderLinks, disclosures }: {
-  section: Item; sectionIndex: number; field: AnyField; form: Form; select: SelectField; drag: Drag; publishedPaths?: PublishedPaths;
-  automaticHeaderLinks?: readonly SiteLink[]; disclosures: Map<string, boolean>;
+function NestedList({ parent, parentPath, field, form, select, drag, publishedPaths, automaticHeaderLinks, disclosures, selectedPath }: {
+  parent: Item; parentPath: string; field: AnyField; form: Form; select: SelectField; drag: Drag; publishedPaths?: PublishedPaths;
+  automaticHeaderLinks?: readonly SiteLink[]; disclosures: Map<string, boolean>; selectedPath?: string;
 }) {
   const id = useId();
-  const path = 'sections.' + sectionIndex + '.' + field.name;
-  const [open, setOpen] = useDisclosureState(disclosures, form.id + ':' + path, false);
-  const blocks = items(section[field.name]);
+  const path = parentPath + '.' + field.name;
+  const templates: Record<string, SectionTemplate> | undefined = field.templates;
+  const [open, setOpen] = useDisclosureState(disclosures, form.id + ':' + path, Boolean(templates) || field.name === 'slides');
+  useEffect(() => {
+    if (selectedPath?.startsWith(path + '.')) setOpen(true);
+  }, [path, selectedPath, setOpen]);
+  const blocks = items(parent[field.name]);
   const label = typeof field.label === 'string' ? field.label : field.name;
-  const singular = field.name === 'photos' ? 'Image' : 'Link';
+  const singular = blockKind(field.name);
   const automaticLinks = automaticHeaderLinks
     ? getAutomaticHeaderLinks(blocks.map(block => ({ label: text(block?.label), href: text(block?.href) })), automaticHeaderLinks)
     : [];
@@ -173,12 +277,20 @@ function NestedList({ section, sectionIndex, field, form, select, drag, publishe
           {blocks.map((block, index) => {
             if (!block) return null;
             const destination = internalLinkPath(text(block.href));
-            const unavailable = field.name === 'links' && destination && publishedPaths && !publishedPaths.has(destination);
+            const unavailable = ['links', 'messages', 'slides'].includes(field.name) &&
+              destination && publishedPaths && !publishedPaths.has(destination);
             return (
               <OutlineRow key={index} form={form} path={path} index={index} count={blocks.length}
-                label={text(block.label) || text(block.caption) || text(block.alt) || singular + ' ' + (index + 1)}
+                label={blockLabel(field, index, block)}
                 warning={unavailable ? 'Page unavailable' : undefined} select={select} drag={drag} hidden={block.hidden === true}
-              />
+                selected={selectedPath === path + '.' + index}
+              >
+                {templates?.[block._template ?? '']?.fields.filter((child) => child.type === 'object' && child.list).map((child) => (
+                  <NestedList key={child.name} field={child} parent={block} parentPath={path + '.' + index}
+                    form={form} select={select} drag={drag} publishedPaths={publishedPaths}
+                    disclosures={disclosures} selectedPath={selectedPath} />
+                ))}
+              </OutlineRow>
             );
           })}
           {automaticLinks.map((link) => (
@@ -196,14 +308,53 @@ function NestedList({ section, sectionIndex, field, form, select, drag, publishe
             </li>
           ))}
         </ol>
-        <button type="button" className="dalayon-outline-add" aria-label={'Add ' + singular.toLowerCase() + ' to ' + label}
+        {templates ? (
+          <AddOutlineItemPicker kind="block" path={path} label={label} form={form} templates={templates} values={blocks} select={select} />
+        ) : <button type="button" className="dalayon-outline-add" aria-label={'Add ' + singular.toLowerCase() + ' to ' + label}
           onClick={() => {
             form.mutators.push(path, {});
             select(form, path + '.' + blocks.length);
           }}
-        ><span aria-hidden="true">+</span> Add {singular.toLowerCase()}</button>
+        ><span aria-hidden="true">+</span> Add {singular.toLowerCase()}</button>}
       </Disclosure>
     </div>
+  );
+}
+
+function AddOutlineItemPicker({ kind, path, label, form, templates, values, select }: {
+  kind: 'section' | 'block'; path: string; label: string;
+  form: Form; templates: Record<string, SectionTemplate>; values: (Item | null)[]; select: SelectField;
+}) {
+  const FormPortal = useFormPortal();
+  const [ready, setReady] = useState(false);
+  const picker = useFloatingPopover('start', ready);
+
+  useLayoutEffect(() => { setReady(true); }, []);
+
+  return (
+    <>
+      <button type="button" ref={picker.trigger} className="dalayon-outline-add" aria-label={'Add ' + kind + ' to ' + label}
+        aria-expanded={picker.open} aria-controls={picker.id} popoverTarget={picker.id}>
+        <span aria-hidden="true">+</span> Add {kind}
+      </button>
+      {ready && (
+        <FormPortal>{() => (
+          <div id={picker.id} ref={picker.popover} popover="auto" className="dalayon-outline-section-menu" role="group"
+            aria-label={(kind === 'section' ? 'Section' : 'Block') + ' types for ' + label}>
+            {Object.entries(templates).map(([sectionType, template]) => (
+              <button key={sectionType} type="button"
+                disabled={sectionType === 'story' && values.some((section) => section?._template === 'story')}
+                onClick={() => {
+                  const defaults = typeof template.defaultItem === 'function' ? template.defaultItem() : template.defaultItem;
+                  picker.close();
+                  form.mutators.push(path, { ...defaults, _template: sectionType });
+                  select(form, path + '.' + values.length);
+                }}>{template.label ?? sectionType}</button>
+            ))}
+          </div>
+        )}</FormPortal>
+      )}
+    </>
   );
 }
 
@@ -211,12 +362,10 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
   group: Group; active: boolean; select: SelectField; drag: Drag; publishedPaths?: PublishedPaths;
   automaticHeaderLinks: readonly SiteLink[]; disclosures: Map<string, boolean>;
 }) {
-  const { form, label } = group;
+  const { form, label, selectedPath } = group;
   const [open, setOpen] = useDisclosureState(disclosures, label, label === 'Template' || active);
-  const [adding, setAdding] = useState(false);
+  useEffect(() => { if (selectedPath) setOpen(true); }, [selectedPath, setOpen]);
   const listId = useId();
-  const addId = useId();
-  const addButton = useRef<HTMLButtonElement>(null);
   const subscribe = useCallback((refresh: () => void) => form
     ? form.subscribe(refresh, { values: true, dirty: true })
     : () => {}, [form]);
@@ -230,7 +379,7 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
     <section className="dalayon-outline-group">
       <div className="dalayon-outline-heading">
         <button type="button" aria-expanded={open} aria-controls={listId} className="dalayon-outline-toggle"
-          onClick={() => { setOpen(!open); setAdding(false); }}
+          onClick={() => setOpen(!open)}
         >
           <Chevron />
           <strong>{label}</strong>
@@ -254,41 +403,19 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
                 const summary = text(section.heading) || text(section.text);
                 return (
                   <OutlineRow key={index} form={form} path="sections" index={index} count={sections.length}
-                    label={title} subtitle={summary === title ? undefined : summary} select={select} drag={drag} editable={!!template} hidden={section.hidden === true}
+                    label={title} subtitle={summary === title ? undefined : summary} select={select} drag={drag}
+                    editable={!!template} hidden={section.hidden === true} selected={selectedPath === 'sections.' + index}
                   >
-                    {template?.fields.filter((item) => item.type === 'object' && item.list).map((item) => (
-                      <NestedList key={item.name} field={item} section={section} sectionIndex={index} form={form} select={select}
-                        drag={drag} publishedPaths={publishedPaths} disclosures={disclosures}
+                    {template?.fields.filter((item) => item.type === 'object' && item.list && showSectionField(section, item.name)).map((item) => (
+                      <NestedList key={item.name} field={item} parent={section} parentPath={'sections.' + index} form={form} select={select}
+                        drag={drag} publishedPaths={publishedPaths} disclosures={disclosures} selectedPath={selectedPath}
                         automaticHeaderLinks={label === 'Header' && section._template === 'header' && item.name === 'links' ? automaticHeaderLinks : undefined} />
                     ))}
                   </OutlineRow>
                 );
               })}
             </ol>
-            <div onKeyDown={(event) => {
-              if (event.key !== 'Escape' || !adding) return;
-              event.stopPropagation();
-              setAdding(false);
-              addButton.current?.focus();
-            }}>
-              <button type="button" ref={addButton} className="dalayon-outline-add" aria-label={'Add section to ' + label}
-                aria-expanded={adding} aria-controls={addId} onClick={() => setAdding(!adding)}
-              ><span aria-hidden="true">+</span> Add section</button>
-              <Disclosure id={addId} open={adding}>
-                <div className="dalayon-outline-section-menu" role="group" aria-label={'Section types for ' + label}>
-                  {Object.entries(templates).map(([id, template]) => (
-                    <button key={id} type="button" disabled={id === 'story' && sections.some((section) => section?._template === 'story')}
-                      onClick={() => {
-                        const defaults = typeof template.defaultItem === 'function' ? template.defaultItem() : template.defaultItem;
-                        setAdding(false);
-                        form.mutators.push('sections', { ...defaults, _template: id });
-                        select(form, 'sections.' + sections.length);
-                      }}
-                    >{template.label ?? id}</button>
-                  ))}
-                </div>
-              </Disclosure>
-            </div>
+            <AddOutlineItemPicker kind="section" path="sections" label={label} form={form} templates={templates} values={sections} select={select} />
           </div>
         )}
       </Disclosure>

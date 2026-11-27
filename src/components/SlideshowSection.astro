@@ -1,0 +1,103 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import slideshowScript from '../scripts/slideshow.js?url&no-inline';
+import type { PageSection } from '../lib/page-sections';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { isHexColor } from '../lib/site-theme';
+
+interface Props {
+  section: PageSection;
+  sectionIndex: number;
+  first?: boolean;
+}
+
+const { section, sectionIndex, first = false } = Astro.props;
+const { layout, playback } = section;
+const below = layout?.contentPosition === 'below';
+const sectionField = tinaField(section) || undefined;
+const publishedPaths = section.slides?.some((slide) => !slide?.hidden && slide?.buttonLabel?.trim() && isInternalSiteLink(slide.href?.trim() ?? ''))
+  ? (await getPublishedNavigation()).publishedPaths
+  : undefined;
+const slides = (section.slides ?? []).flatMap((slide, index) => {
+  if (!slide || slide.hidden) return [];
+  const desktop = sectionImagePath(slide.image);
+  const mobile = sectionImagePath(slide.mobileImage);
+  const image = desktop ?? mobile;
+  const [button] = getVisibleLinks([{ label: slide.buttonLabel, href: slide.href }], publishedPaths);
+  const hasContent = Boolean(slide.heading?.trim() || slide.text?.trim() || button);
+  const overImage = Boolean(image && !below && hasContent);
+  const overlay = overImage ? slide.overlay : undefined;
+  const color = overlay?.color;
+  const overlayStyles = overlay?.mode === 'solid' || overlay?.mode === 'gradient' ? {
+    '--slide-overlay-color': color && isHexColor(color) ? color : '#000000',
+    '--slide-overlay-opacity': typeof overlay.opacity === 'number' && Number.isFinite(overlay.opacity)
+      ? Math.max(0, Math.min(100, overlay.opacity)) / 100
+      : 0.45,
+    '--slide-overlay-direction': overlay.direction === 'down' ? 'to bottom' : 'to top',
+  } : undefined;
+  return image || hasContent || sectionField ? [{
+    slide, index, desktop, mobile, image, button, hasContent, overImage, overlay, overlayStyles,
+  }] : [];
+});
+const multiple = slides.length > 1;
+const arrows = playback?.navigation !== 'dots';
+const dots = playback?.navigation !== 'arrows';
+const seconds = Number(playback?.interval);
+const delay = playback?.autoRotate ? ([3, 4, 5, 6, 8, 10].includes(seconds) ? seconds : 5) * 1000 : undefined;
+---
+
+{(slides.length > 0 || sectionField) && (
+  <site-slideshow class:list={['section', 'page-section', 'slideshow', {
+    'slideshow--below': below,
+    'slideshow--edge': layout?.sectionWidth === 'edge',
+  }]}
+    style={getSectionStyles(layout)} data-height={layout?.slideHeight}
+    data-dalayon-editor-target={sectionField} data-slideshow-section={sectionField ? sectionIndex : undefined}
+    data-delay={multiple ? delay : undefined}
+    role="region" aria-label="Slideshow" aria-roledescription={multiple ? 'carousel' : undefined}>
+    <div class="slideshow__slides" data-tina-field={sectionField}>
+      {slides.map(({ slide, index, desktop, mobile, image, button, hasContent, overImage, overlay, overlayStyles }, visibleIndex) => (
+        <div class:list={['slideshow__slide', { 'slideshow__slide--over-image': overImage }]} style={overlayStyles}
+          data-slide-horizontal={overImage ? slide.position?.horizontal : undefined}
+          data-slide-vertical={overImage ? slide.position?.vertical : undefined}
+          data-slide-overlay={overlay?.mode}
+          data-slideshow-slide={index} data-tina-field={tinaField(section, 'slides', index) || undefined}
+          role="group" aria-roledescription="slide" aria-label={(visibleIndex + 1) + ' of ' + slides.length}>
+          {image && (
+            <picture class="slideshow__image" data-tina-field={tinaField(slide, desktop ? 'image' : 'mobileImage') || undefined}>
+              {desktop && mobile && <source media="(max-width: 39.999rem)" srcset={mobile} />}
+              <img src={image} alt={slide.alt?.trim() ?? ''} loading={first && visibleIndex === 0 ? 'eager' : 'lazy'}
+                fetchpriority={first && visibleIndex === 0 ? 'high' : 'auto'} />
+            </picture>
+          )}
+          {hasContent && (
+            <div class="slideshow__content">
+              {slide.heading?.trim() && <h2 data-tina-field={tinaField(slide, 'heading') || undefined}>{slide.heading}</h2>}
+              {slide.text?.trim() && <p class="section-copy" data-tina-field={tinaField(slide, 'text') || undefined}>{slide.text}</p>}
+              {button && <a class="button" href={button.href} data-tina-field={tinaField(slide, 'buttonLabel') || undefined}>{button.label}</a>}
+            </div>
+          )}
+          {!image && !hasContent && <p class="slideshow__placeholder">Add an image or text for this slide</p>}
+        </div>
+      ))}
+      {!slides.length && <p class="slideshow__placeholder">Add a slide</p>}
+    </div>
+    {multiple && (
+      <div class="slideshow__controls" data-slideshow-controls hidden>
+        {delay && <button type="button" class="slideshow__rotation" data-slideshow-rotation aria-label="Pause slideshow">Pause</button>}
+        {arrows && <button type="button" class="slideshow__arrow" data-slideshow-prev aria-label="Previous slide">‹</button>}
+        {dots && <div class="slideshow__dots" role="group" aria-label="Choose a slide">
+          {slides.map((_, index) => (
+            <button type="button" class="slideshow__dot" data-slideshow-go={index} aria-label={'Go to slide ' + (index + 1)}
+              aria-current={index === 0 ? 'true' : undefined}></button>
+          ))}
+        </div>}
+        {arrows && <button type="button" class="slideshow__arrow" data-slideshow-next aria-label="Next slide">›</button>}
+      </div>
+    )}
+  </site-slideshow>
+)}
+{multiple && !sectionField && <script is:inline type="module" src={slideshowScript}></script>}

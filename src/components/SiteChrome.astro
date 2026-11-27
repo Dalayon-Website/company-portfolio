@@ -7,13 +7,14 @@ import { getSiteStyles } from '../lib/site-theme';
 
 interface Props {
   settings: SiteSettings;
+  preview?: boolean;
 }
 
-const { settings } = Astro.props;
+const { settings, preview } = Astro.props;
 ---
 
 <div class="site" style={getSiteStyles(settings)}>
-  <slot name="header"><SiteHeader group={headerGroup} settings={settings} /></slot>
+  <slot name="header"><SiteHeader group={headerGroup} settings={settings} preview={preview} /></slot>
   <slot />
-  <slot name="footer"><SiteFooter group={footerGroup} /></slot>
+  <slot name="footer"><SiteFooter group={footerGroup} settings={settings} preview={preview} /></slot>
 </div>

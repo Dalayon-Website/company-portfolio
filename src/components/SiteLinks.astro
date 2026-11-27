@@ -10,5 +10,6 @@ const { links } = Astro.props;
 ---
 
 {links.map((link) => (
-  <a href={link.href.trim()} data-tina-field={tinaField(link, 'label') || undefined}>{link.label}</a>
+  <a href={link.href.trim()} data-tina-field={tinaField(link, 'label') || undefined}
+    data-dalayon-editor-target={tinaField(link) || undefined}>{link.label}</a>
 ))}

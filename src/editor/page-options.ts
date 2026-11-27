@@ -1,16 +1,15 @@
 import type { APIRoute } from 'astro';
-import work from '../content/work-index/work.json';
-import { contentPath, homeDocument, templatePreviewPath, workDocument, type EditorPage } from '../lib/editor-pages';
+import { blogPostPath, getBlogPosts } from '../lib/blogs';
+import { contentPath, homeDocument, templatePreviewPath, type EditorPage } from '../lib/editor-pages';
 import { getProjects, projectPath } from '../lib/projects';
 import { getSitePages } from '../lib/site-pages';
 
 export const prerender = false;
 
 export const GET: APIRoute = async () => {
-  const [pages, projects] = await Promise.all([getSitePages(), getProjects()]);
+  const [pages, projects, posts] = await Promise.all([getSitePages(), getProjects(), getBlogPosts(true)]);
   const entries: (Omit<EditorPage, 'path' | 'url'> & { path?: string })[] = [
     { name: 'Home', path: homeDocument, publishedUrl: '/' },
-    { name: work.title, path: workDocument, publishedUrl: '/work/' },
     ...pages.map((page) => ({
       name: page.data.title,
       path: 'src/content/site-pages/' + page.id + '.json',
@@ -22,6 +21,11 @@ export const GET: APIRoute = async () => {
       name: project.data.title,
       path: project.filePath ? contentPath(project.filePath) : undefined,
       publishedUrl: project.data.draft ? undefined : projectPath(project),
+    })),
+    ...posts.map((post) => ({
+      name: post.data.title,
+      path: post.filePath ? contentPath(post.filePath) : undefined,
+      publishedUrl: post.data.draft ? undefined : blogPostPath(post),
     })),
   ];
   const options = entries.flatMap(({ name, path, publishedUrl, showInNavigation }): EditorPage[] => {

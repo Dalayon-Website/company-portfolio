@@ -107,7 +107,7 @@ function paletteVariable(role: string) {
   return '--site-color-' + role;
 }
 
-function buttonColor(custom: string | null | undefined, value: string | null | undefined, fallback: string, allowTransparent = false) {
+export function resolvePaletteColor(custom: string | null | undefined, value: string | null | undefined, fallback: string, allowTransparent = false) {
   if (isHexColor(custom)) return custom;
 
   const isPaletteColor = typeof value === 'string' && Object.hasOwn(sitePalette, value);
@@ -134,9 +134,9 @@ export function getSiteStyles({ layout, typography, colors, buttons }: SiteAppea
     const defaults = buttonDefaults[variant];
     const button = buttons?.[variant];
     const prefix = '--site-button-' + variant;
-    styles[prefix + '-background'] = buttonColor(button?.customBackground, button?.background, defaults.background, true);
-    styles[prefix + '-text'] = buttonColor(button?.customText, button?.text, defaults.text);
-    styles[prefix + '-border'] = buttonColor(button?.customBorder, button?.border, defaults.border);
+    styles[prefix + '-background'] = resolvePaletteColor(button?.customBackground, button?.background, defaults.background, true);
+    styles[prefix + '-text'] = resolvePaletteColor(button?.customText, button?.text, defaults.text);
+    styles[prefix + '-border'] = resolvePaletteColor(button?.customBorder, button?.border, defaults.border);
     styles[prefix + '-border-width'] = cssValue(options.buttonBorder, button?.borderWidth, defaults.borderWidth);
     styles[prefix + '-radius'] = cssValue(options.buttonRadius, button?.radius, defaults.radius);
   }

@@ -8,7 +8,7 @@ export const outlineStyles = `
   font-weight: 600;
 }
 
-.dalayon-outline, .dalayon-page-settings {
+.dalayon-outline, .dalayon-page-settings, .dalayon-settings-accordion, .dalayon-outline-section-menu {
   --outline-line: #d8dce5;
   --outline-text: #222638;
   --outline-muted: #545d71;
@@ -23,17 +23,31 @@ export const outlineStyles = `
 .dalayon-page-settings { padding-block: 3px 6px; }
 .dalayon-page-settings-toggle { inline-size: 100%; }
 
-.dalayon-outline button, .dalayon-page-settings-toggle {
+.dalayon-settings-accordion {
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin-block-end: 8px;
+  border: 1px solid var(--outline-line);
+  border-radius: 6px;
+  background-color: #fff;
+}
+
+.dalayon-settings-accordion-toggle { inline-size: 100%; min-block-size: 36px; padding-inline: 10px; }
+.dalayon-settings-accordion-fields { padding: 8px 10px 0; border-block-start: 1px solid var(--outline-line); }
+.dalayon-settings-accordion-fields > p { margin-block: 0 8px; white-space: normal; color: var(--outline-muted); }
+
+.dalayon-outline button, .dalayon-outline-section-menu button, .dalayon-page-settings-toggle, .dalayon-settings-accordion-toggle {
   border-radius: 5px;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
-.dalayon-outline button:focus-visible, .dalayon-page-settings-toggle:focus-visible {
+.dalayon-outline button:focus-visible, .dalayon-outline-section-menu button:focus-visible,
+.dalayon-page-settings-toggle:focus-visible, .dalayon-settings-accordion-toggle:focus-visible {
   outline: 2px solid var(--outline-accent);
   outline-offset: -2px;
 }
 
-.dalayon-outline button:disabled { opacity: .5; }
+.dalayon-outline button:disabled, .dalayon-outline-section-menu button:disabled { opacity: .5; }
 
 .dalayon-outline-group + .dalayon-outline-group { border-block-start: 1px solid var(--outline-line); }
 
@@ -80,7 +94,10 @@ export const outlineStyles = `
 
 .dalayon-outline-disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .dalayon-outline-disclosure > div { min-block-size: 0; overflow: hidden; }
-.dalayon-outline-body { padding: 0 2px 10px; }
+.dalayon-outline-body {
+  padding-block-end: 10px;
+  padding-inline: 14px 2px;
+}
 .dalayon-outline-empty { margin: 0 0 5px 6px; color: var(--outline-muted); font-size: .75rem; }
 .dalayon-outline-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .dalayon-outline-item { min-inline-size: 0; }
@@ -97,6 +114,17 @@ export const outlineStyles = `
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
+:where(.dalayon-outline-nested) .dalayon-outline-row {
+  border-color: #d2dce9;
+  background-color: #edf2f8;
+}
+
+.dalayon-outline-row[data-selected="true"] {
+  border-color: var(--outline-accent);
+  background-color: #e4effe;
+  box-shadow: inset 0 0 0 1px var(--outline-accent);
+}
+
 .dalayon-outline-row[data-drop-target="true"] {
   border-color: var(--outline-accent);
   background-color: var(--outline-hover);
@@ -105,6 +133,7 @@ export const outlineStyles = `
 .dalayon-outline-grip { flex: none; padding-inline: 3px; color: var(--outline-muted); cursor: grab; user-select: none; }
 .dalayon-outline-edit { flex: 1; min-inline-size: 0; padding: 5px 6px; text-align: start; line-height: 1.35; }
 .dalayon-outline-edit > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dalayon-outline-body > .dalayon-outline-list > li > .dalayon-outline-row .dalayon-outline-edit > span { font-weight: 600; }
 .dalayon-outline small.dalayon-outline-warning { color: #8a4a0f; }
 .dalayon-outline-actions { flex: none; inline-size: 27px; block-size: 27px; color: var(--outline-muted); }
 .dalayon-outline-visibility { display: grid; place-items: center; }
@@ -113,8 +142,8 @@ export const outlineStyles = `
 
 .dalayon-outline-nested {
   margin: 3px 0 3px 14px;
-  padding-inline-start: 7px;
-  border-inline-start: 1px solid var(--outline-line);
+  padding-inline-start: 6px;
+  border-inline-start: 2px solid #bdcde1;
 }
 
 .dalayon-outline-nested .dalayon-outline-toggle { margin-block-end: 2px; font-size: .8125rem; }
@@ -135,25 +164,37 @@ export const outlineStyles = `
 
 .dalayon-outline-add > span { font-size: .95rem; line-height: 1; }
 
-.dalayon-outline-row-menu, .dalayon-outline-section-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 4px;
+.dalayon-outline-row-menu,
+.dalayon-outline-section-menu {
+  position: fixed;
+  inset: auto;
+  display: none;
+  visibility: hidden;
+  box-sizing: border-box;
+  inline-size: min(16rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--outline-line);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: 8px;
+  background-color: #fff;
+  color: var(--outline-text);
+  box-shadow: 0 8px 28px rgb(30 41 59 / 18%), 0 2px 8px rgb(30 41 59 / 8%);
 }
 
-.dalayon-outline-row-menu { justify-content: flex-end; margin-block: 3px; }
-.dalayon-outline-section-menu { margin-block: 5px 2px; }
-.dalayon-outline-row-menu button, .dalayon-outline-section-menu button { padding: 4px 6px; font-size: .75rem; text-align: start; }
-.dalayon-outline-section-menu button { flex: 1 1 7.5rem; }
+.dalayon-outline-row-menu { inline-size: min(9.5rem, calc(100vw - 16px)); }
+.dalayon-outline-row-menu:popover-open, .dalayon-outline-section-menu:popover-open { display: grid; gap: 2px; }
+.dalayon-outline-row-menu button, .dalayon-outline-section-menu button { min-block-size: 31px; padding: 4px 8px; text-align: start; }
+.dalayon-outline-row-menu button { font-size: .8125rem; }
 .dalayon-outline-remove { color: #9c3030; }
-.dalayon-outline button:hover:not(:disabled), .dalayon-outline-add[aria-expanded="true"],
-.dalayon-outline-actions[aria-expanded="true"], .dalayon-page-settings-toggle:hover { background-color: var(--outline-hover); }
+.dalayon-outline button:hover:not(:disabled), .dalayon-outline-section-menu button:hover:not(:disabled),
+.dalayon-outline-add[aria-expanded="true"],
+.dalayon-outline-actions[aria-expanded="true"], .dalayon-page-settings-toggle:hover,
+.dalayon-settings-accordion-toggle:hover { background-color: var(--outline-hover); }
 
 @media (prefers-reduced-motion: reduce) {
-  .dalayon-outline *, .dalayon-outline *::before, .dalayon-outline *::after, .dalayon-page-settings * { transition: none; }
+  .dalayon-outline *, .dalayon-outline *::before, .dalayon-outline *::after,
+  .dalayon-page-settings *, .dalayon-settings-accordion *, .dalayon-outline-section-menu * { transition: none; }
 }
 `;

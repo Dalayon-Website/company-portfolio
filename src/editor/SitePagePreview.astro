@@ -14,7 +14,7 @@ if (!slug || !isSitePageSlug(slug)) return new Response('Page not found', { stat
 const { data: { sitePage } } = await getSitePage(slug);
 ---
 
-<PagePreview title={sitePage.title} includeSiteName>
+<PagePreview page={sitePage} includeSiteName>
   <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={{ slug }} primary>
     <HomeSections data={sitePage} showTitle />
   </TinaIsland>

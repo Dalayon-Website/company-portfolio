@@ -1,0 +1,20 @@
+---
+import TinaIsland from '@tinacms/astro/TinaIsland.astro';
+import PagePreview from './PagePreview.astro';
+import EditorArticle from './EditorArticle.astro';
+import { getBlogPost } from './data';
+import { islands } from './islands';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+if (!slug) return new Response('Blog post not found', { status: 404 });
+
+const { data: { blog } } = await getBlogPost(slug);
+---
+
+<PagePreview page={blog} includeSiteName>
+  <TinaIsland name="blog" wrapper={islands.blog.wrapper} params={{ slug }} primary>
+    <EditorArticle entry={blog} index={{ href: '/blog/', label: 'All posts' }} />
+  </TinaIsland>
+</PagePreview>

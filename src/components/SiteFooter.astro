@@ -4,43 +4,126 @@ import SiteLinks from './SiteLinks.astro';
 import type { LayoutGroup } from '../lib/layout-groups';
 import { getSectionType } from '../lib/page-sections';
 import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { isInquiryEmail } from '../lib/site-links';
 import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { getSiteName, type SiteSettings } from '../lib/site-settings';
+import { resolvePaletteColor } from '../lib/site-theme';
 
 interface Props {
   group: LayoutGroup;
+  settings: SiteSettings;
+  preview?: boolean;
 }
 
-const { group } = Astro.props;
+const { group, settings, preview = false } = Astro.props;
+const siteName = getSiteName(settings);
+const logo = sectionImagePath(settings.brand?.logo);
+const year = new Date().getUTCFullYear();
 const { publishedPaths } = await getPublishedNavigation();
+const linkPlaceholders: Record<string, string> = { menu: 'Add links', policies: 'Add policy links', social: 'Add social links' };
+
 const sections = (group.sections ?? []).flatMap((section) => {
   if (!section || section.hidden) return [];
   const type = getSectionType(section);
-  const links = getVisibleLinks(section.links, publishedPaths);
-  const socialLinks = getVisibleLinks(section.socialLinks);
-  return section.text?.trim() || section.heading?.trim() || links.length || socialLinks.length
-    ? [{ section, type, links, socialLinks }]
+  const utility = type === 'utilities';
+  const legacyLinks = getVisibleLinks(section.links, publishedPaths);
+  const legacySocial = getVisibleLinks(section.socialLinks);
+  const blocks = (section.blocks ?? []).flatMap((block) => {
+    if (!block || block.hidden) return [];
+    const kind = block._template ?? block.__typename?.match(/Blocks([A-Z][a-z]+)$/)?.[1].toLowerCase();
+    if (!kind) return [];
+    const links = getVisibleLinks(block.links, kind === 'social' ? undefined : publishedPaths);
+    let email = '';
+    let contactHref: string | undefined;
+    let placeholder = links.length ? undefined : linkPlaceholders[kind];
+    if (kind === 'contact') {
+      email = block.email?.trim() || settings.navigation?.inquiryEmail?.trim() || '';
+      const destination = getVisibleLinks([{ href: block.href, label: 'Contact' }], publishedPaths)[0]?.href.trim();
+      contactHref = destination ?? (isInquiryEmail(email) ? 'mailto:' + email : undefined);
+      if (!contactHref) placeholder = 'Add an email or contact link';
+    }
+    if (kind === 'text' && !block.heading?.trim() && !block.text?.trim()) placeholder = 'Add text';
+    return !placeholder || preview ? [{ block, kind, links, contactHref, email, placeholder }] : [];
+  });
+  const configuredColumns = Number(section.layout?.columns);
+  const columns = Math.max(1, Math.min(blocks.length, [1, 2, 3].includes(configuredColumns) ? configuredColumns : 3));
+  const styles = {
+    ...getSectionStyles({
+      ...section.layout,
+      topSpacing: section.spacing?.topSpacing ?? section.layout?.topSpacing,
+      bottomSpacing: section.spacing?.bottomSpacing ?? section.layout?.bottomSpacing,
+      contentGap: section.spacing?.contentGap ?? section.layout?.contentGap,
+    }),
+    '--footer-columns': columns,
+    '--footer-tablet-columns': Math.min(2, columns),
+    '--footer-background': resolvePaletteColor(section.colors?.customBackground, section.colors?.background, 'background'),
+    '--footer-text': resolvePaletteColor(section.colors?.customText, section.colors?.text, 'text'),
+    '--footer-link': resolvePaletteColor(section.colors?.customText, section.colors?.text, 'link'),
+  };
+  return preview || blocks.length || section.text?.trim() || section.heading?.trim() || legacyLinks.length || legacySocial.length
+    ? [{ section, type, utility, blocks, styles, legacyLinks, legacySocial }]
     : [];
 });
 ---
 
 {sections.length > 0 && (
   <footer class="footer-group">
-    {sections.map(({ section, type, links, socialLinks }) => (
-      <div class="site-footer" style={getSectionStyles(section.layout)} data-tina-field={tinaField(section) || undefined}>
-        {type === 'text' && section.heading?.trim() && (
-          <h2 data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</h2>
-        )}
-        {section.text?.trim() && <p data-tina-field={tinaField(section, 'text') || undefined}>{section.text}</p>}
-        {links.length > 0 && (
-          <nav aria-label="Footer" data-tina-field={tinaField(section, 'links') || undefined}>
-            <SiteLinks links={links} />
-          </nav>
-        )}
-        {socialLinks.length > 0 && (
-          <nav aria-label="Social" data-tina-field={tinaField(section, 'socialLinks') || undefined}>
-            <SiteLinks links={socialLinks} />
-          </nav>
-        )}
+    {sections.map(({ section, type, utility, blocks, styles, legacyLinks, legacySocial }) => (
+      <div class="footer-group__section" style={styles}>
+        <div class:list={['site-footer', {
+          'site-footer--utilities': utility,
+          'site-footer--divided': !utility || section.layout?.dividerStyle !== 'none',
+        }]} data-tina-field={tinaField(section) || undefined}>
+          {blocks.length > 0 && (
+            <div class={utility ? 'site-footer__utility-row' : 'site-footer__columns'}>
+              {blocks.map(({ block, kind, links, contactHref, email, placeholder }) => (
+                <div class="site-footer__block" data-tina-field={tinaField(block) || undefined}>
+                  {kind === 'brand' && (
+                    <a class="wordmark" href="/">
+                      {logo && !block.hideLogo ? <img src={logo} alt={siteName} loading="lazy" /> : siteName}
+                    </a>
+                  )}
+                  {(kind === 'text' || kind === 'menu' || kind === 'contact') && (block.heading?.trim() || kind === 'contact') && (
+                    <h2 data-tina-field={tinaField(block, 'heading') || undefined}>{block.heading?.trim() || 'Contact'}</h2>
+                  )}
+                  {(kind === 'brand' || kind === 'text') && block.text?.trim() && (
+                    <p data-tina-field={tinaField(block, 'text') || undefined}>{block.text}</p>
+                  )}
+                  {kind === 'contact' && contactHref && (
+                    <a href={contactHref}>{block.label?.trim() || (contactHref.startsWith('mailto:') ? email : 'Get in touch')}</a>
+                  )}
+                  {kind === 'copyright' && (
+                    <p data-tina-field={tinaField(block, 'text') || undefined}>{block.text?.trim() || `© ${year} ${siteName}`}</p>
+                  )}
+                  {links.length > 0 && (
+                    <nav aria-label={kind === 'policies' ? 'Policies' : kind === 'social' ? 'Social links' : block.heading?.trim() || 'Footer links'}>
+                      <SiteLinks links={links} />
+                    </nav>
+                  )}
+                  {placeholder && <p class="site-footer__placeholder">{placeholder}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+          {type === 'text' && section.heading?.trim() && (
+            <h2 data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</h2>
+          )}
+          {section.text?.trim() && <p data-tina-field={tinaField(section, 'text') || undefined}>{section.text}</p>}
+          {legacyLinks.length > 0 && (
+            <nav aria-label="Footer" data-tina-field={tinaField(section, 'links') || undefined}>
+              <SiteLinks links={legacyLinks} />
+            </nav>
+          )}
+          {legacySocial.length > 0 && (
+            <nav aria-label="Social" data-tina-field={tinaField(section, 'socialLinks') || undefined}>
+              <SiteLinks links={legacySocial} />
+            </nav>
+          )}
+          {!blocks.length && !section.text?.trim() && !section.heading?.trim() && !legacyLinks.length && !legacySocial.length && (
+            <p class="site-footer__placeholder">Add footer content</p>
+          )}
+        </div>
       </div>
     ))}
   </footer>

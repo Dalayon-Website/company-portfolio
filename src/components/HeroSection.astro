@@ -1,0 +1,100 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import screenHeightScript from '../scripts/hero-screen-height.js?url&no-inline';
+import { getHeroImagePosition, type PageSection } from '../lib/page-sections';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { isHexColor, resolvePaletteColor } from '../lib/site-theme';
+
+interface Props {
+  section: PageSection;
+  heading: 'h1' | 'h2';
+  first?: boolean;
+}
+
+const { section, heading: Heading, first = false } = Astro.props;
+const { layout, media, colors, buttons } = section;
+const desktopImage = sectionImagePath(media?.image);
+const mobileImage = sectionImagePath(media?.mobileImage);
+const image = desktopImage ?? mobileImage;
+const sectionField = tinaField(section) || undefined;
+const mediaField = tinaField(media, desktopImage ? 'image' : 'mobileImage') || undefined;
+const ratios: Record<string, string> = { landscape: '4 / 3', wide: '16 / 9', square: '1 / 1', portrait: '4 / 5' };
+const position = image && getHeroImagePosition(layout?.imagePosition);
+const banner = position === 'banner';
+const screenHeight = banner && first && layout?.minimumHeight === 'full';
+const { overlay } = colors ?? {};
+const overlayMode = banner && (overlay?.mode === 'solid' || overlay?.mode === 'gradient') ? overlay.mode : undefined;
+const overlayColor = overlay?.color;
+const opacity = typeof overlay?.opacity === 'number' && Number.isFinite(overlay.opacity)
+  ? Math.max(0, Math.min(100, overlay.opacity)) / 100
+  : 0.45;
+const styles = {
+  ...getSectionStyles(layout),
+  '--hero-background': resolvePaletteColor(colors?.customBackground, colors?.background, 'background'),
+  '--hero-text': resolvePaletteColor(colors?.customText, colors?.text, 'text'),
+  '--hero-image-ratio': ratios[media?.ratio ?? 'landscape'] ?? ratios.landscape,
+  ...(overlayMode && {
+    '--hero-overlay-color': overlayColor && isHexColor(overlayColor) ? overlayColor : '#000000',
+    '--hero-overlay-opacity': opacity,
+    '--hero-overlay-direction': overlay?.direction === 'down' ? 'to bottom' : 'to top',
+  }),
+};
+const actions = [
+  { label: section.buttonLabel?.trim(), href: section.primaryHref?.trim() || '/work/' },
+  { label: buttons?.secondaryLabel?.trim(), href: buttons?.secondaryHref?.trim() },
+];
+const [primary, secondary] = actions;
+const publishedPaths = actions.some(({ label, href }) => label && href && isInternalSiteLink(href))
+  ? (await getPublishedNavigation()).publishedPaths
+  : undefined;
+const [primaryLink] = getVisibleLinks([primary], publishedPaths);
+const [secondaryLink] = getVisibleLinks([secondary], publishedPaths);
+---
+
+<section class:list={['hero', 'page-section', {
+  'hero--image-left': position === 'left',
+  'hero--image-right': position === 'right',
+  'hero--centered': (banner ? layout?.horizontalPosition : layout?.alignment) === 'center',
+  'hero--banner': banner,
+}]} style={styles} data-tina-field={sectionField}
+  data-hero-height={banner ? layout?.minimumHeight : undefined}
+  data-hero-horizontal={banner ? layout?.horizontalPosition : undefined}
+  data-hero-vertical={banner ? layout?.verticalPosition : undefined}
+  data-hero-overlay={overlayMode}
+  data-hero-screen-height={screenHeight ? '' : undefined}>
+  <div class="section hero__inner">
+    <div class="hero__content">
+      {section.eyebrow?.trim() && (
+        <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}>{section.eyebrow}</p>
+      )}
+      <Heading class="hero__heading" data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</Heading>
+      {section.body?.trim() && <p class="section-copy" data-tina-field={tinaField(section, 'body') || undefined}>{section.body}</p>}
+      {section.supportingText?.trim() && (
+        <p class="section-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}>{section.supportingText}</p>
+      )}
+      {(primaryLink || secondaryLink) && (
+        <div class="hero__buttons">
+          {primaryLink && (
+            <a class:list={['button', { 'button-secondary': section.buttonStyle === 'secondary' }]}
+              href={primaryLink.href} data-tina-field={tinaField(section, 'buttonLabel') || undefined}
+            >{primaryLink.label}</a>
+          )}
+          {secondaryLink && (
+            <a class="button button-secondary" href={secondaryLink.href}
+              data-tina-field={tinaField(buttons, 'secondaryLabel') || undefined}>{secondaryLink.label}</a>
+          )}
+        </div>
+      )}
+    </div>
+    {image && (
+      <picture class="hero__image" data-tina-field={mediaField}>
+        {desktopImage && mobileImage && <source media="(max-width: 39.999rem)" srcset={mobileImage} />}
+        <img src={image} alt={media?.alt?.trim() ?? ''} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : 'auto'} />
+      </picture>
+    )}
+  </div>
+</section>
+{screenHeight && !sectionField && <script is:inline type="module" src={screenHeightScript}></script>}

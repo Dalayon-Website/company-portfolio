@@ -2,6 +2,9 @@
   "brand": {
     "siteName": "DALAYON"
   },
+  "seo": {
+    "description": "Explore DALAYON’s company portfolio, featured work, and capabilities."
+  },
   "colors": {
     "background": "#f8f8f4",
     "text": "#142820",

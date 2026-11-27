@@ -1,19 +1,29 @@
 ---
 import '../styles/site-fonts.css';
 import '../styles/site.css';
+import announcementScript from '../scripts/announcement-rotation.js?url&no-inline';
+import heroScreenHeightScript from '../scripts/hero-screen-height.js?url&no-inline';
+import slideshowScript from '../scripts/slideshow.js?url&no-inline';
 import SiteChrome from '../components/SiteChrome.astro';
 import { sectionImagePath } from '../lib/section-media';
+import { getPageMetadata, type SeoPage } from '../lib/seo';
 import { getSiteName, siteSettings, type SiteSettings } from '../lib/site-settings';
 
 interface Props {
-  title: string;
+  page: SeoPage;
   includeSiteName?: boolean;
   settings?: SiteSettings;
   showSiteChrome?: boolean;
+  preview?: boolean;
 }
 
-const { title, includeSiteName = false, settings = siteSettings, showSiteChrome = true } = Astro.props;
+const { page, includeSiteName = false, settings = siteSettings, showSiteChrome = true, preview = false } = Astro.props;
 const favicon = sectionImagePath(settings.brand?.favicon);
+const siteName = getSiteName(settings);
+const fallbackTitle = includeSiteName ? `${page.title} | ${siteName}` : page.title;
+const { title, description, imagePath } = getPageMetadata(page, fallbackTitle, settings.seo);
+const canonical = !preview && Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href : undefined;
 ---
 
 <!doctype html>
@@ -21,10 +31,22 @@ const favicon = sectionImagePath(settings.brand?.favicon);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{includeSiteName ? title + ' | ' + getSiteName(settings) : title}</title>
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {canonical ? <link rel="canonical" href={canonical} /> : <meta name="robots" content="noindex" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    {canonical && <meta property="og:url" content={canonical} />}
+    {socialImage && <meta property="og:image" content={socialImage} />}
+    <meta name="twitter:card" content={socialImage ? 'summary_large_image' : 'summary'} />
     {favicon && <link rel="icon" href={favicon} />}
+    {preview && <script is:inline type="module" src={announcementScript}></script>}
+    {preview && <script is:inline type="module" src={heroScreenHeightScript}></script>}
+    {preview && <script is:inline type="module" src={slideshowScript}></script>}
   </head>
   <body>
-    {showSiteChrome ? <SiteChrome settings={settings}><slot /></SiteChrome> : <slot />}
+    {showSiteChrome ? <SiteChrome settings={settings} preview={preview}><slot /></SiteChrome> : <slot />}
   </body>
 </html>

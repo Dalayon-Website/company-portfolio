@@ -1,17 +1,5 @@
 ---
-import TinaIsland from '@tinacms/astro/TinaIsland.astro';
-import PagePreview from './PagePreview.astro';
-import HomeSections from '../components/HomeSections.astro';
-import { getWorkIndex } from './data';
-import { islands } from './islands';
-
 export const prerender = false;
 
-const { data: { workPage } } = await getWorkIndex();
+return Astro.redirect('/_cms/pages/work', 302);
 ---
-
-<PagePreview title={workPage.title} includeSiteName>
-  <TinaIsland name="work-index" wrapper={islands['work-index'].wrapper} primary>
-    <HomeSections data={workPage} showTitle />
-  </TinaIsland>
-</PagePreview>

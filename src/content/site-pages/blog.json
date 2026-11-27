@@ -1,0 +1,10 @@
+{
+  "title": "Blog",
+  "draft": false,
+  "sections": [
+    {
+      "_template": "posts",
+      "heading": "Blog"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import SiteLinks from './SiteLinks.astro';
+import type { HeaderRowColors, LayoutSection } from '../lib/layout-groups';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { getHeaderLinks } from '../lib/site-navigation';
+import { getSiteName, type SiteSettings } from '../lib/site-settings';
+import { resolvePaletteColor } from '../lib/site-theme';
+
+interface Props {
+  section: LayoutSection;
+  settings: SiteSettings;
+}
+
+const { section, settings } = Astro.props;
+const { layout, menu, colors } = section;
+const positions = ['left', 'center', 'right'] as const;
+const logoPosition = positions.find((position) => position === section.logo?.position) ?? 'left';
+const menuPosition = positions.find((position) => position === menu?.position) ?? 'right';
+const logo = sectionImagePath(settings.brand?.logo);
+const siteName = getSiteName(settings);
+const links = await getHeaderLinks(section.links);
+const secondRow = links.length > 0 && menu?.row === 'bottom';
+const collapsible = links.length > 0 && menu?.mobile === 'collapsible';
+const menuField = tinaField(section, 'links') || undefined;
+
+function rowStyles(colors?: HeaderRowColors | null) {
+  return {
+    '--header-background': resolvePaletteColor(colors?.customBackground, colors?.background, 'background'),
+    '--header-text': resolvePaletteColor(colors?.customText, colors?.text, 'text'),
+    '--header-link': resolvePaletteColor(colors?.customText, colors?.text, 'link'),
+  };
+}
+
+const styles = getSectionStyles(layout);
+for (const [device, size] of [['desktop', settings.brand?.logoHeightDesktop], ['mobile', settings.brand?.logoHeightMobile]] as const) {
+  if (typeof size === 'number' && size >= 16 && size <= 128) styles['--header-logo-height-' + device] = size + 'px';
+}
+---
+
+<header class:list={['site-header', {
+  'site-header--full': layout?.headerWidth === 'full',
+  'site-header--compact': layout?.height === 'compact',
+  'site-header--sticky': layout?.sticky,
+  'site-header--collapsible': collapsible,
+  'site-header--bordered': layout?.border !== 'none',
+}]} style={styles} data-tina-field={tinaField(section) || undefined}>
+  <div class="site-header__top" style={rowStyles(colors)}>
+    <div class="site-header__row">
+      {positions.map((position) => {
+        const showLogo = logoPosition === position;
+        const showMenu = links.length > 0 && !secondRow && menuPosition === position;
+        return (showLogo || showMenu) && (
+          <div class:list={['site-header__slot', 'site-header__slot--' + position]}>
+            {showLogo && (
+              <a class="wordmark" href="/" data-tina-field={tinaField(settings.brand, 'siteName') || tinaField(section, 'logo') || undefined}>
+                {logo ? <img src={logo} alt={siteName} data-tina-field={tinaField(settings.brand, 'logo') || undefined} /> : siteName}
+              </a>
+            )}
+            {showMenu && (
+              <nav class="site-header__links" aria-label="Main" data-tina-field={menuField}>
+                <SiteLinks links={links} />
+              </nav>
+            )}
+          </div>
+        );
+      })}
+      {collapsible && (
+        <details class="site-header__mobile">
+          <summary>Menu</summary>
+          <nav class="site-header__links" aria-label="Main" data-tina-field={menuField}>
+            <SiteLinks links={links} />
+          </nav>
+        </details>
+      )}
+    </div>
+  </div>
+  {secondRow && (
+    <div class="site-header__second" style={rowStyles(colors?.secondRow)}>
+      <div class:list={['site-header__row', { 'site-header__row--divided': layout?.rowDivider }]}>
+        <div class:list={['site-header__slot', 'site-header__slot--' + menuPosition]}>
+          <nav class="site-header__links" aria-label="Main" data-tina-field={menuField}>
+            <SiteLinks links={links} />
+          </nav>
+        </div>
+      </div>
+    </div>
+  )}
+</header>

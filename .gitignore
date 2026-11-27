@@ -26,3 +26,6 @@ pnpm-debug.log*
 # Generated local CMS files
 .tina-local/
 tina/__generated__/
+
+# Local Netlify folder
+.netlify

@@ -1,7 +1,28 @@
 {
   "sections": [
     {
-      "_template": "footer"
+      "_template": "footer",
+      "blocks": [
+        { "_template": "brand" },
+        {
+          "_template": "menu",
+          "heading": "Explore",
+          "links": [
+            { "label": "Work", "href": "/work/" },
+            { "label": "Services", "href": "/services/" },
+            { "label": "Blog", "href": "/blog/" }
+          ]
+        },
+        { "_template": "contact", "heading": "Contact" }
+      ]
+    },
+    {
+      "_template": "utilities",
+      "blocks": [
+        { "_template": "copyright" },
+        { "_template": "policies" },
+        { "_template": "social" }
+      ]
     }
   ]
 }

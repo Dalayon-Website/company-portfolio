@@ -10,6 +10,13 @@ const photo = z.object({
   hidden: z.boolean().nullish(),
 });
 
+const mediaOverlay = z.object({
+  mode: z.enum(['off', 'solid', 'gradient']).nullish(),
+  color: z.string().nullish(),
+  opacity: z.number().nullish(),
+  direction: z.enum(['up', 'down']).nullish(),
+});
+
 const sectionLayout = z.object({
   sectionWidth: z.string().nullish(),
   headingSize: z.string().nullish(),
@@ -19,6 +26,11 @@ const sectionLayout = z.object({
   bottomSpacing: z.string().nullish(),
   contentGap: z.string().nullish(),
   mediaWidth: z.string().nullish(),
+  imagePosition: z.enum(['stacked', 'left', 'right', 'banner']).nullish(),
+  alignment: z.enum(['left', 'center']).nullish(),
+  minimumHeight: z.enum(['auto', 'short', 'medium', 'tall', 'full']).nullish(),
+  horizontalPosition: z.enum(['left', 'center', 'right']).nullish(),
+  verticalPosition: z.enum(['top', 'center', 'bottom']).nullish(),
 });
 
 const pageSection = z.object({
@@ -30,16 +42,71 @@ const pageSection = z.object({
   layout: sectionLayout.nullish(),
   buttonLabel: z.string().nullish(),
   buttonStyle: z.enum(['primary', 'secondary']).nullish(),
+  buttons: z.object({
+    secondaryLabel: z.string().nullish(),
+    secondaryHref: z.string().nullish(),
+  }).nullish(),
+  media: z.object({
+    image: z.string().nullish(),
+    mobileImage: z.string().nullish(),
+    alt: z.string().nullish(),
+    ratio: z.enum(['landscape', 'wide', 'square', 'portrait']).nullish(),
+  }).nullish(),
+  colors: z.object({
+    background: z.string().nullish(),
+    text: z.string().nullish(),
+    customBackground: z.string().nullish(),
+    customText: z.string().nullish(),
+    overlay: mediaOverlay.nullish(),
+  }).nullish(),
   email: z.string().nullish(),
   buttonHref: z.string().nullish(),
+  primaryHref: z.string().nullish(),
   ...photo.shape,
   photos: z.array(photo.nullable()).nullish(),
 });
 
-const projectSection = z.union([
-  pageSection,
+const slideshowSection = z.object({
+  _template: z.literal('slideshow'),
+  hidden: z.boolean().nullish(),
+  layout: sectionLayout.extend({
+    slideHeight: z.enum(['short', 'medium', 'tall']).nullish(),
+    contentPosition: z.enum(['overlay', 'below']).nullish(),
+  }).nullish(),
+  slides: z.array(photo.extend({
+    mobileImage: z.string().nullish(),
+    heading: z.string().nullish(),
+    text: z.string().nullish(),
+    buttonLabel: z.string().nullish(),
+    href: z.string().nullish(),
+    position: z.object({
+      horizontal: z.enum(['left', 'center', 'right']).nullish(),
+      vertical: z.enum(['top', 'middle', 'bottom']).nullish(),
+    }).nullish(),
+    overlay: mediaOverlay.extend({ mode: z.enum(['default', 'off', 'solid', 'gradient']).nullish() }).nullish(),
+  }).nullable()).nullish(),
+  playback: z.object({
+    navigation: z.enum(['both', 'arrows', 'dots']).nullish(),
+    autoRotate: z.boolean().nullish(),
+    interval: z.string().nullish(),
+  }).nullish(),
+});
+
+const sitePageSection = z.union([
+  pageSection, slideshowSection,
+  pageSection.extend({ _template: z.enum(['listing', 'posts']) }),
+]);
+
+const storySection = z.union([
+  pageSection, slideshowSection,
   z.object({ _template: z.literal('story'), layout: sectionLayout.nullish(), hidden: z.boolean().nullish() }),
 ]);
+
+const seo = z.object({
+  title: z.string().nullish(),
+  description: z.string().nullish(),
+  image: z.string().nullish(),
+}).nullish();
 
 const sitePages = defineCollection({
   loader: glob({
@@ -58,22 +125,30 @@ const sitePages = defineCollection({
     hideTitle: z.boolean().nullish(),
     draft: z.boolean().default(true),
     showInNavigation: z.boolean().default(false),
-    sections: z.array(pageSection).default([]),
+    seo,
+    sections: z.array(sitePageSection).default([]),
   }),
+});
+
+const story = z.object({
+  title: z.string().min(1),
+  hideTitle: z.boolean().nullish(),
+  summary: z.string().min(1),
+  cover: z.string().optional(),
+  coverAlt: z.string().optional(),
+  draft: z.boolean().default(true),
+  seo,
+  sections: z.array(storySection).nullish(),
 });
 
 const projects = defineCollection({
   loader: glob({ base: './src/content/projects', pattern: '**/*.md' }),
-  schema: z.object({
-    title: z.string().min(1),
-    hideTitle: z.boolean().nullish(),
-    summary: z.string().min(1),
-    cover: z.string().optional(),
-    coverAlt: z.string().optional(),
-    featured: z.boolean().default(false),
-    draft: z.boolean().default(true),
-    sections: z.array(projectSection).nullish(),
-  }),
+  schema: story.extend({ featured: z.boolean().default(false) }),
 });
 
-export const collections = { projects, sitePages };
+const blogs = defineCollection({
+  loader: glob({ base: './src/content/blogs', pattern: '**/*.md' }),
+  schema: story.extend({ date: z.coerce.date().nullish() }),
+});
+
+export const collections = { blogs, projects, sitePages };

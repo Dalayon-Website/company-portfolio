@@ -1,4 +1,4 @@
-const reservedSlugs = new Set(['home', 'work', 'admin', 'tina-island', '404']);
+const reservedSlugs = new Set(['home', 'admin', 'tina-island', '404']);
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function isSitePageSlug(slug: string) {

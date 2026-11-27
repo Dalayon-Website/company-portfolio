@@ -11,7 +11,7 @@ interface Props {
 const { settings } = Astro.props;
 ---
 
-<SiteChrome settings={settings}>
+<SiteChrome settings={settings} preview>
   <main>
     <HomeSections data={home} inquiryEmail={settings.navigation?.inquiryEmail ?? null} />
   </main>

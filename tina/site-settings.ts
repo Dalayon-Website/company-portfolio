@@ -1,12 +1,13 @@
 import type { Collection, TinaField } from 'tinacms';
 import { isInquiryEmail } from '../src/lib/site-links';
 import { isHexColor, sitePalette, siteStyleOptions } from '../src/lib/site-theme';
+import { globalSeoField } from './seo';
 
 function options(choices: Record<string, { label: string }>) {
   return Object.entries(choices).map(([value, { label }]) => ({ value, label }));
 }
 
-function colorField(name: string, label: string): TinaField {
+export function colorField(name: string, label: string): TinaField {
   return {
     type: 'string',
     name,
@@ -19,7 +20,7 @@ function colorField(name: string, label: string): TinaField {
   };
 }
 
-const paletteOptions = options(sitePalette);
+export const paletteOptions = options(sitePalette);
 const paletteFields = Object.entries(sitePalette).map(([name, { label }]) => colorField(name, label));
 
 const buttonFields: TinaField[] = [
@@ -50,9 +51,18 @@ export const settingsCollection: Collection = {
       fields: [
         { type: 'string', name: 'siteName', label: 'Site name', required: true },
         { type: 'image', name: 'logo', label: 'Header logo' },
+        ...(['Desktop', 'Mobile'] as const).map((device): TinaField => ({
+          type: 'number',
+          name: device === 'Desktop' ? 'logoHeightDesktop' : 'logoHeightMobile',
+          label: device + ' logo height (px)',
+          description: 'Leave blank to use the default logo size.',
+          ui: { validate: (value: unknown) => value == null || value === '' ||
+            typeof value === 'number' && value >= 16 && value <= 128 ? undefined : 'Enter a height from 16 to 128 px.' },
+        })),
         { type: 'image', name: 'favicon', label: 'Favicon', description: 'Choose a square PNG, SVG, or ICO image for the browser tab.' },
       ],
     },
+    globalSeoField,
     {
       type: 'object',
       name: 'colors',

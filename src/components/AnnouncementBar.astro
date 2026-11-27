@@ -1,0 +1,74 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import rotationScript from '../scripts/announcement-rotation.js?url&no-inline';
+import type { LayoutSection } from '../lib/layout-groups';
+import { getSectionStyles } from '../lib/section-layout';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { resolvePaletteColor } from '../lib/site-theme';
+
+interface Props {
+  section: LayoutSection;
+  previewIndex?: number;
+}
+
+const { section, previewIndex } = Astro.props;
+const { colors, layout, rotation } = section;
+const preview = previewIndex !== undefined;
+const legacy = section.messages == null;
+const messages = (section.messages ?? [{ text: section.text }]).flatMap((message, index) =>
+  message?.text?.trim() && !message.hidden ? [{ message, index }] : []);
+const publishedPaths = messages.some(({ message }) => isInternalSiteLink(message.href?.trim() ?? ''))
+  ? (await getPublishedNavigation()).publishedPaths
+  : undefined;
+const slides = messages.map(({ message, index }) => {
+  const text = message.text?.trim() ?? '';
+  return {
+    text,
+    href: getVisibleLinks([{ label: text, href: message.href }], publishedPaths)[0]?.href.trim(),
+    field: (legacy ? tinaField(section, 'text') : tinaField(message, 'text')) || undefined,
+    index,
+  };
+});
+const grid = rotation?.display === 'grid';
+const isSlider = !grid && slides.length > 1;
+const showControls = isSlider && !rotation?.hideArrows;
+const autoRotate = isSlider && rotation?.autoRotate;
+const delay = Number(rotation?.interval);
+const selectedColumns = Number(rotation?.columns);
+const columns = Math.min([1, 2, 3].includes(selectedColumns) ? selectedColumns : 3, slides.length || 1);
+const styles = {
+  ...getSectionStyles(layout),
+  '--announcement-background': resolvePaletteColor(colors?.customBackground, colors?.background, 'surface'),
+  '--announcement-text': resolvePaletteColor(colors?.customText, colors?.text, 'text'),
+  '--announcement-link': resolvePaletteColor(colors?.customText, colors?.text, 'link'),
+};
+---
+
+{(slides.length > 0 || preview) && (
+  <announcement-bar class:list={['site-announcement', {
+    'site-announcement--full': layout?.headerWidth === 'full',
+    'site-announcement--divided': layout?.divider,
+    'site-announcement--grid': grid,
+  }]} style={styles} data-dalayon-editor-target={tinaField(section) || undefined}
+    data-announcement-section={previewIndex}
+    data-columns={grid ? columns : undefined}
+    data-rotation-delay={autoRotate ? (Number.isInteger(delay) && delay >= 2 && delay <= 10 ? delay : 5) * 1000 : undefined}>
+    <div class="site-announcement__inner">
+      {showControls && <button class="site-announcement__arrow" type="button" data-announcement-previous
+        aria-label="Previous announcement" hidden>‹</button>}
+      <div class="site-announcement__messages" data-tina-field={tinaField(section) || undefined}>
+        {slides.map(({ text, href, field, index }) => (
+          <p class="site-announcement__message" data-tina-field={field} data-announcement-message={preview ? index : undefined}
+            data-dalayon-editor-target={tinaField(section, 'messages', index) || undefined}>
+            {href ? <a href={href}>{text}</a> : text}
+          </p>
+        ))}
+        {slides.length === 0 && <button class="site-announcement__placeholder" type="button">Add announcement text</button>}
+      </div>
+      {showControls && <button class="site-announcement__arrow" type="button" data-announcement-next
+        aria-label="Next announcement" hidden>›</button>}
+    </div>
+  </announcement-bar>
+)}
+{(showControls || autoRotate) && !preview && <script is:inline type="module" src={rotationScript}></script>}
