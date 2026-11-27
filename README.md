@@ -12,25 +12,31 @@ From the project root, run:
 
 Use the port printed by Astro if it differs. Choose **Enter Edit Mode** to start editing.
 
-## Edit the homepage
+## Edit a page template
 
-Open the Homepage document. Use **+** beside Sections to add a Hero, Featured work, Capabilities, Contact, Text, Image, Gallery, or Call to Action section. Drag the handle at the left of a section to reorder it. Edit its fields and use **Save** to write the updates to the homepage content file.
+Choose a page in the visual editor. **Header**, **Template**, and **Footer** share one preview. **Template** opens first and shows the current page's sections. Use **+** beside **Sections** to add a section and drag its handle to reorder it. **Save** writes changes for the active group. You can switch groups while edits are pending.
+
+The Work index has a **Project listing** section that displays published case studies. Each case study has a **Case study story** section that displays the title, summary, cover, and **Story content** from that case study.
 
 ## Adjust an individual section
 
-Open a section under **Sections** on the homepage or a standalone page. Add optional text above the heading or supporting text below the main copy. In **Layout & typography**, choose a width, heading size, body text size, top and bottom padding, and gap between content. Image and Gallery also have a media width control. Media uses the available width on small screens. Select **Default** to restore the original styling for a control, then preview and save your edits.
+Open a section under **Sections**. In **Layout & typography**, use **Use global default** where offered to inherit the site-wide setting. An explicit value applies to the selected section. Media uses the available width on small screens. Hero and Call to Action can use either global button style.
 
 ## Add a new section type
 
 Use **Sections +** on the homepage or a standalone page to insert an existing section. For Image and Gallery, choose your images in the media picker and provide alt text for meaningful images. In Call to Action, enter the button label and a site path or HTTPS destination.
 
-To extend the menu, add a template to the shared sections field in `tina/config.ts`, include its template name and saved fields in `src/content.config.ts`, and render the section in `src/components/HomeSections.astro` or a component it uses. Use the same template name in all three places. The local dev command updates Tina’s schema and editor. Add the section to a draft page to test editing and rendering before rolling it out.
+To extend the page Template menu, add a section template in `tina/page-sections.ts`, include its template name and saved fields in `src/content.config.ts`, and render it in `src/components/HomeSections.astro` or a component it uses. Use the same template name in all three places. Restart the local dev command if the editor still shows the previous schema.
 
-## Edit site settings and navigation
+## Edit Global Settings, the header, and the footer
 
-Open **Site Settings** in TinaCMS and select the DALAYON document. Set the site name, header logo, default inquiry email, and footer text. Add and drag **Header links**, **Footer links**, or **Social links** to arrange them. Use a site path such as `/work/` or a full HTTPS address. Social links use HTTPS addresses.
+Open **Global Settings** in TinaCMS. **Brand** contains the site name, logo, and favicon. Use **Colors**, **Typography**, **Page layout**, and **Buttons** to set the defaults and check the homepage preview before saving. Page content width applies to the main content, and case study text has its own reading width. The favicon appears in the browser tab after saving and reloading.
 
-The header lists your links first, followed by published pages opted into **Show in main navigation**. Add a page to Header links if you want to choose its exact position. Links to draft or missing site pages stay hidden. A Contact section’s own email takes precedence over the default inquiry email.
+Under **Buttons**, open **Primary** or **Secondary** to set background, text, and border colors. Use the palette or set a custom color with the picker or a hex code. Clear the custom color to use the palette selection again.
+
+Open **Header** or **Footer** from a page preview to edit the group across the site. In **Main header**, arrange **Header links** or add an **Announcement bar** to the group. In **Main footer**, manage footer text, links, and social links. Use a site path such as `/work/` or a full HTTPS address. Social links use HTTPS addresses.
+
+The header lists your links first, followed by published pages opted into **Show in main navigation**. Add a page to Header links if you want to choose its exact position. Links to draft or missing site pages stay hidden. Set the default inquiry email under **Global Settings → Contact**. A Contact section’s own email takes precedence.
 
 ## Create standalone pages
 

@@ -1,6 +1,40 @@
 {
-  "siteName": "DALAYON",
-  "headerLinks": [
-    { "label": "Work", "href": "/work/" }
-  ]
+  "brand": {
+    "siteName": "DALAYON"
+  },
+  "colors": {
+    "background": "#f8f8f4",
+    "text": "#142820",
+    "link": "#1e654e",
+    "muted": "#536056",
+    "border": "#cbd6cd",
+    "surface": "#e8eee8",
+    "brand": "#17513e",
+    "onBrand": "#ffffff"
+  },
+  "typography": {
+    "bodyFont": "system",
+    "headingFont": "body",
+    "bodySize": "standard",
+    "headingScale": "standard"
+  },
+  "layout": {
+    "contentWidth": "standard"
+  },
+  "buttons": {
+    "primary": {
+      "background": "brand",
+      "text": "onBrand",
+      "border": "brand",
+      "borderWidth": "0",
+      "radius": "subtle"
+    },
+    "secondary": {
+      "background": "transparent",
+      "text": "text",
+      "border": "text",
+      "borderWidth": "1",
+      "radius": "subtle"
+    }
+  }
 }

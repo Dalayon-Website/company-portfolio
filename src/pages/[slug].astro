@@ -12,7 +12,7 @@ export const getStaticPaths = (async () => {
 const { page } = Astro.props;
 ---
 
-<Layout title={page.data.title + ' | DALAYON'}>
+<Layout title={page.data.title} includeSiteName>
   <main>
     <HomeSections data={page.data} showTitle />
   </main>

@@ -1,0 +1,10 @@
+{
+  "sections": [
+    {
+      "_template": "header",
+      "links": [
+        { "label": "Work", "href": "/work/" }
+      ]
+    }
+  ]
+}

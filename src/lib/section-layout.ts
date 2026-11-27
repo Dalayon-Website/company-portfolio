@@ -1,3 +1,5 @@
+import { siteStyleOptions } from './site-theme';
+
 const paddingChoices = [
   ['none', 'None', '0'],
   ['compact', 'Compact', 'clamp(1rem, 3vw, 2rem)'],
@@ -9,8 +11,8 @@ export const sectionLayoutControls = {
     label: 'Section width',
     property: '--section-width',
     choices: [
-      ['narrow', 'Narrow', '42rem'],
-      ['wide', 'Wide', '84rem'],
+      ['narrow', 'Narrow', siteStyleOptions.contentWidth.narrow.css],
+      ['wide', 'Wide', siteStyleOptions.contentWidth.wide.css],
       ['full', 'Full width with gutters', '100%'],
     ],
   },

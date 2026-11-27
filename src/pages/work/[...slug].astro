@@ -3,6 +3,8 @@ import { render } from 'astro:content';
 import type { GetStaticPaths } from 'astro';
 import Layout from '../../layouts/Layout.astro';
 import CaseStudy from '../../components/CaseStudy.astro';
+import HomeSections from '../../components/HomeSections.astro';
+import { defaultStorySections } from '../../lib/page-sections';
 import { getProjects } from '../../lib/projects';
 
 export const getStaticPaths = (async () => {
@@ -14,10 +16,12 @@ const { project } = Astro.props;
 const { Content } = await render(project);
 ---
 
-<Layout title={`${project.data.title} | DALAYON`}>
-  <main class="section">
-    <CaseStudy project={project.data}>
-      <Content />
-    </CaseStudy>
+<Layout title={project.data.title} includeSiteName>
+  <main>
+    <HomeSections data={{ ...project.data, sections: project.data.sections ?? defaultStorySections }} showTitle>
+      <CaseStudy project={project.data} slot="story">
+        <Content />
+      </CaseStudy>
+    </HomeSections>
   </main>
 </Layout>

@@ -1,0 +1,47 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import SiteLinks from './SiteLinks.astro';
+import type { LayoutGroup } from '../lib/layout-groups';
+import { getSectionType } from '../lib/page-sections';
+import { getSectionStyles } from '../lib/section-layout';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+
+interface Props {
+  group: LayoutGroup;
+}
+
+const { group } = Astro.props;
+const { publishedPaths } = await getPublishedNavigation();
+const sections = (group.sections ?? []).flatMap((section) => {
+  if (!section) return [];
+  const type = getSectionType(section);
+  const links = getVisibleLinks(section.links, publishedPaths);
+  const socialLinks = getVisibleLinks(section.socialLinks);
+  return section.text?.trim() || section.heading?.trim() || links.length || socialLinks.length
+    ? [{ section, type, links, socialLinks }]
+    : [];
+});
+---
+
+{sections.length > 0 && (
+  <footer class="footer-group">
+    {sections.map(({ section, type, links, socialLinks }) => (
+      <div class="site-footer" style={getSectionStyles(section.layout)} data-tina-field={tinaField(section) || undefined}>
+        {type === 'text' && section.heading?.trim() && (
+          <h2 data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</h2>
+        )}
+        {section.text?.trim() && <p data-tina-field={tinaField(section, 'text') || undefined}>{section.text}</p>}
+        {links.length > 0 && (
+          <nav aria-label="Footer" data-tina-field={tinaField(section, 'links') || undefined}>
+            <SiteLinks links={links} />
+          </nav>
+        )}
+        {socialLinks.length > 0 && (
+          <nav aria-label="Social" data-tina-field={tinaField(section, 'socialLinks') || undefined}>
+            <SiteLinks links={socialLinks} />
+          </nav>
+        )}
+      </div>
+    ))}
+  </footer>
+)}

@@ -31,7 +31,9 @@ Paths below are relative to the repository root.
 | `src/layouts/Layout.astro` and `src/styles/site.css` | Shared layout and styling |
 | `src/components/HomeSections.astro` | Renders Hero, Featured Work, Capabilities, Contact, and Text |
 | `src/content/pages/home.json` | Homepage copy and section order |
-| `src/content/settings/site.json` | Site name, logo, default inquiry email, and ordered header, footer, and social links |
+| `src/content/settings/site.json` | Brand, global appearance, and default inquiry email |
+| `src/content/header/` and `src/content/footer/` | Shared Header and Footer sections and links |
+| `src/content/work-index/work.json` | Work index Template and position of the project listing |
 | `src/content/site-pages/` and `src/pages/[slug].astro` | Standalone pages created in TinaCMS and their public routes |
 | `src/content/projects/` and `src/content.config.ts` | Markdown case studies and their validation schema |
 | `src/pages/work/` | Work index and generated case study pages |
@@ -39,7 +41,7 @@ Paths below are relative to the repository root.
 
 Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage**, choose **Enter Edit Mode** if prompted, and use **+** and the drag handles to arrange sections. **Save** writes changes to the same files in `src/content/`. Edit the Astro components or CSS to change the design.
 
-Open **Site Settings** to manage shared branding and header, footer, and social links. Published pages opted into navigation appear after the links you arrange. Add a page to Header links to place it explicitly. Draft and missing site pages are filtered from both menus.
+Open **Global Settings** to manage branding, colors, typography, page content width, buttons, and the default inquiry email. In a preview, **Template** edits the selected page and **Header** and **Footer** edit shared sections. Published pages opted into navigation appear after the links you arrange in the Header group. Draft and missing site pages are filtered from both menus.
 
 Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Open the saved **About** draft for an example. Turn off **Draft** after approval and select **Show in main navigation** to make the link appear in the site header.
 

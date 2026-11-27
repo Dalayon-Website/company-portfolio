@@ -1,6 +1,6 @@
 ---
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
-import Layout from '../layouts/Layout.astro';
+import PagePreview from './PagePreview.astro';
 import EditorProject from './EditorProject.astro';
 import { getProject } from './data';
 import { islands } from './islands';
@@ -13,8 +13,8 @@ if (!slug) return new Response('Case study not found', { status: 404 });
 const { data: { project } } = await getProject(slug);
 ---
 
-<Layout title={project.title + ' | DALAYON'}>
+<PagePreview title={project.title} includeSiteName>
   <TinaIsland name="project" wrapper={islands.project.wrapper} params={{ slug }} primary>
     <EditorProject project={project} />
   </TinaIsland>
-</Layout>
+</PagePreview>

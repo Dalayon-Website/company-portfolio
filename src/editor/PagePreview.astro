@@ -1,0 +1,32 @@
+---
+import TinaIsland from '@tinacms/astro/TinaIsland.astro';
+import Layout from '../layouts/Layout.astro';
+import SiteChrome from '../components/SiteChrome.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { footerGroup, headerGroup } from '../lib/layout-groups';
+import { siteSettings } from '../lib/site-settings';
+import { getFooterGroup, getHeaderGroup } from './data';
+import { islands } from './islands';
+
+interface Props {
+  title: string;
+  includeSiteName?: boolean;
+  activeGroup?: 'header' | 'template' | 'footer';
+}
+
+const { title, includeSiteName, activeGroup = 'template' } = Astro.props;
+const [header, footer] = await Promise.all([getHeaderGroup(activeGroup === 'header'), getFooterGroup(activeGroup === 'footer')]);
+---
+
+<Layout title={title} includeSiteName={includeSiteName} showSiteChrome={false}>
+  <SiteChrome settings={siteSettings}>
+    <TinaIsland slot="header" name="header-group" wrapper={islands['header-group'].wrapper} primary={activeGroup === 'header'}>
+      <SiteHeader group={header.data.headerGroup ?? headerGroup} settings={siteSettings} />
+    </TinaIsland>
+    <slot />
+    <TinaIsland slot="footer" name="footer-group" wrapper={islands['footer-group'].wrapper} primary={activeGroup === 'footer'}>
+      <SiteFooter group={footer.data.footerGroup ?? footerGroup} />
+    </TinaIsland>
+  </SiteChrome>
+</Layout>

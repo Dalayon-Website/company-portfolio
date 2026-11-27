@@ -1,14 +1,19 @@
 ---
+import '../styles/site-fonts.css';
 import '../styles/site.css';
 import SiteChrome from '../components/SiteChrome.astro';
-import { siteSettings } from '../lib/site-settings';
+import { sectionImagePath } from '../lib/section-media';
+import { getSiteName, siteSettings, type SiteSettings } from '../lib/site-settings';
 
 interface Props {
   title: string;
+  includeSiteName?: boolean;
+  settings?: SiteSettings;
   showSiteChrome?: boolean;
 }
 
-const { title, showSiteChrome = true } = Astro.props;
+const { title, includeSiteName = false, settings = siteSettings, showSiteChrome = true } = Astro.props;
+const favicon = sectionImagePath(settings.brand?.favicon);
 ---
 
 <!doctype html>
@@ -16,9 +21,10 @@ const { title, showSiteChrome = true } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
+    <title>{includeSiteName ? title + ' | ' + getSiteName(settings) : title}</title>
+    {favicon && <link rel="icon" href={favicon} />}
   </head>
   <body>
-    {showSiteChrome ? <SiteChrome settings={siteSettings}><slot /></SiteChrome> : <slot />}
+    {showSiteChrome ? <SiteChrome settings={settings}><slot /></SiteChrome> : <slot />}
   </body>
 </html>

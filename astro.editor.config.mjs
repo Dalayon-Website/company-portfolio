@@ -14,8 +14,12 @@ export default defineConfig({
       hooks: {
         'astro:config:setup': ({ injectRoute }) => {
           injectRoute({ pattern: '/_cms/home', entrypoint: './src/editor/HomePreview.astro' });
+          injectRoute({ pattern: '/_cms/header', entrypoint: './src/editor/HomePreview.astro' });
+          injectRoute({ pattern: '/_cms/footer', entrypoint: './src/editor/HomePreview.astro' });
           injectRoute({ pattern: '/_cms/settings', entrypoint: './src/editor/SettingsPreview.astro' });
           injectRoute({ pattern: '/_cms/pages/[slug]', entrypoint: './src/editor/SitePagePreview.astro' });
+          injectRoute({ pattern: '/_cms/work', entrypoint: './src/editor/WorkPreview.astro' });
+          injectRoute({ pattern: '/_cms/page-options', entrypoint: './src/editor/page-options.ts' });
           injectRoute({ pattern: '/_cms/work/[...slug]', entrypoint: './src/editor/ProjectPreview.astro' });
           injectRoute({ pattern: '/tina-island/[name]', entrypoint: './src/editor/island-route.ts' });
         },

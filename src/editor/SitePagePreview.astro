@@ -1,6 +1,6 @@
 ---
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
-import Layout from '../layouts/Layout.astro';
+import PagePreview from './PagePreview.astro';
 import HomeSections from '../components/HomeSections.astro';
 import { isSitePageSlug } from '../lib/site-page-slug';
 import { getSitePage } from './data';
@@ -14,8 +14,8 @@ if (!slug || !isSitePageSlug(slug)) return new Response('Page not found', { stat
 const { data: { sitePage } } = await getSitePage(slug);
 ---
 
-<Layout title={sitePage.title + ' | DALAYON'}>
+<PagePreview title={sitePage.title} includeSiteName>
   <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={{ slug }} primary>
     <HomeSections data={sitePage} showTitle />
   </TinaIsland>
-</Layout>
+</PagePreview>

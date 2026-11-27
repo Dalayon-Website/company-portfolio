@@ -1,0 +1,43 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import SiteLinks from './SiteLinks.astro';
+import type { LayoutGroup } from '../lib/layout-groups';
+import { getSectionType } from '../lib/page-sections';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { getHeaderLinks } from '../lib/site-navigation';
+import { getSiteName, type SiteSettings } from '../lib/site-settings';
+
+interface Props {
+  group: LayoutGroup;
+  settings: SiteSettings;
+}
+
+const { group, settings } = Astro.props;
+const logo = sectionImagePath(settings.brand?.logo);
+const siteName = getSiteName(settings);
+const sections = await Promise.all((group.sections ?? []).flatMap((section) => section ? [section] : []).map(async (section) => ({
+  section,
+  type: getSectionType(section),
+  links: getSectionType(section) === 'header' ? await getHeaderLinks(section.links) : [],
+})));
+---
+
+<header class="header-group">
+  {sections.map(({ section, type, links }) => type === 'header' ? (
+    <div class="site-header" style={getSectionStyles(section.layout)} data-tina-field={tinaField(section) || undefined}>
+      <a class="wordmark" href="/" data-tina-field={tinaField(settings.brand, 'siteName') || undefined}>
+        {logo ? <img src={logo} alt={siteName} data-tina-field={tinaField(settings.brand, 'logo') || undefined} /> : siteName}
+      </a>
+      {links.length > 0 && (
+        <nav aria-label="Main" data-tina-field={tinaField(section, 'links') || undefined}>
+          <SiteLinks links={links} />
+        </nav>
+      )}
+    </div>
+  ) : type === 'announcement' && section.text?.trim() && (
+    <div class="site-announcement" style={getSectionStyles(section.layout)} data-tina-field={tinaField(section, 'text') || undefined}>
+      <p>{section.text}</p>
+    </div>
+  ))}
+</header>

@@ -20,6 +20,26 @@ const sectionLayout = z.object({
   mediaWidth: z.string().nullish(),
 });
 
+const pageSection = z.object({
+  _template: z.enum(['hero', 'work', 'capabilities', 'contact', 'text', 'image', 'gallery', 'cta']),
+  heading: z.string().min(1),
+  body: z.string().nullish(),
+  eyebrow: z.string().nullish(),
+  supportingText: z.string().nullish(),
+  layout: sectionLayout.nullish(),
+  buttonLabel: z.string().nullish(),
+  buttonStyle: z.enum(['primary', 'secondary']).nullish(),
+  email: z.string().nullish(),
+  buttonHref: z.string().nullish(),
+  ...photo.shape,
+  photos: z.array(photo.nullable()).nullish(),
+});
+
+const projectSection = z.union([
+  pageSection,
+  z.object({ _template: z.literal('story'), layout: sectionLayout.nullish() }),
+]);
+
 const sitePages = defineCollection({
   loader: glob({
     base: './src/content/site-pages',
@@ -36,19 +56,7 @@ const sitePages = defineCollection({
     title: z.string().min(1),
     draft: z.boolean().default(true),
     showInNavigation: z.boolean().default(false),
-    sections: z.array(z.object({
-      _template: z.enum(['hero', 'work', 'capabilities', 'contact', 'text', 'image', 'gallery', 'cta']),
-      heading: z.string().min(1),
-      body: z.string().nullish(),
-      eyebrow: z.string().nullish(),
-      supportingText: z.string().nullish(),
-      layout: sectionLayout.nullish(),
-      buttonLabel: z.string().nullish(),
-      email: z.string().nullish(),
-      buttonHref: z.string().nullish(),
-      ...photo.shape,
-      photos: z.array(photo.nullable()).nullish(),
-    })).default([]),
+    sections: z.array(pageSection).default([]),
   }),
 });
 
@@ -61,6 +69,7 @@ const projects = defineCollection({
     coverAlt: z.string().optional(),
     featured: z.boolean().default(false),
     draft: z.boolean().default(true),
+    sections: z.array(projectSection).nullish(),
   }),
 });
 

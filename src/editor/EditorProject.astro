@@ -1,6 +1,8 @@
 ---
 import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
 import CaseStudy from '../components/CaseStudy.astro';
+import HomeSections from '../components/HomeSections.astro';
+import { defaultStorySections } from '../lib/page-sections';
 import type { EditorProjectData } from './data';
 
 interface Props {
@@ -10,6 +12,8 @@ interface Props {
 const { project } = Astro.props;
 ---
 
-<CaseStudy project={project}>
-  <TinaMarkdown content={project.body} />
-</CaseStudy>
+<HomeSections data={{ ...project, sections: project.sections ?? defaultStorySections }} showTitle>
+  <CaseStudy project={project} slot="story">
+    <TinaMarkdown content={project.body} />
+  </CaseStudy>
+</HomeSections>

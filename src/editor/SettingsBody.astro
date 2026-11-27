@@ -13,6 +13,6 @@ const { settings } = Astro.props;
 
 <SiteChrome settings={settings}>
   <main>
-    <HomeSections data={home} inquiryEmail={settings.inquiryEmail ?? null} />
+    <HomeSections data={home} inquiryEmail={settings.navigation?.inquiryEmail ?? null} />
   </main>
 </SiteChrome>

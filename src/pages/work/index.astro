@@ -1,14 +1,11 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import ProjectList from '../../components/ProjectList.astro';
-import { getProjects } from '../../lib/projects';
-
-const projects = await getProjects();
+import HomeSections from '../../components/HomeSections.astro';
+import work from '../../content/work-index/work.json';
 ---
 
-<Layout title="Work | DALAYON">
-  <main class="section">
-    <h1>Work</h1>
-    <ProjectList projects={projects} heading="h2" />
+<Layout title={work.title} includeSiteName>
+  <main>
+    <HomeSections data={work} showTitle />
   </main>
 </Layout>
