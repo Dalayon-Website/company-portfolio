@@ -2,15 +2,51 @@
 
 ## Run the site and visual editor
 
-From the project root, run:
+### 1. Clone the repository once
 
-    npm ci
-    npm run dev
+Install Git and Node.js 22.23.4 or newer. Accept your GitHub invitation. You’ll need **Write** access to push a review branch to the DALAYON repository.
+
+```powershell
+git clone https://github.com/Dalayon-Website/company-portfolio.git
+cd company-portfolio
+npm ci
+```
+
+### 2. Pull the latest changes and start Tina
+
+From the `company-portfolio` folder, start each task on a fresh branch. Use a branch name that describes your edit, like `content/homepage-update`.
+
+```powershell
+git switch main
+git pull --ff-only
+git switch -c content/homepage-update
+```
+
+If the pull updated `package-lock.json`, run `npm ci` again. Start Astro and Tina together.
+
+```powershell
+npm run dev
+```
 
 - [Local site](http://localhost:4321/)
 - [Visual editor](http://localhost:4321/admin/index.html#/~/_cms/home)
 
-Use the port printed by Astro if it differs. Choose **Enter Edit Mode** to start editing.
+Use the port printed by Astro if it differs. Choose **Enter Edit Mode** if prompted. Edit the page or section and click **Save** in Tina. Save each group you edit.
+
+### 3. Send your changes for review
+
+Open a second terminal in the project folder, or press **Ctrl+C** to stop the local server. Check which files changed. This example stages a Homepage edit. Stage the files you changed and include any new images from `public/uploads/`.
+
+```powershell
+git status --short
+git add src/content/pages/home.json
+git commit -m "Update homepage copy"
+git push -u origin content/homepage-update
+```
+
+On GitHub, choose **Compare & pull request**. Set **base** to `main` and **compare** to your branch. Summarize the edits, attach a screenshot if the layout changed, and request a review from the project owner. The project owner will merge and publish approved changes. [Open the repository’s compare page](https://github.com/Dalayon-Website/company-portfolio/compare)
+
+## Use the visual editor
 
 Use **Desktop** or **Mobile** above the live preview to check both layouts while editing. Mobile uses a centered 390 px preview when space is available.
 
