@@ -20,6 +20,7 @@ export type SlideshowSlide = SectionPhotoData & {
   text?: string | null;
   buttonLabel?: string | null;
   href?: string | null;
+  linkSlide?: boolean | null;
   position?: { horizontal?: string | null; vertical?: string | null } | null;
   overlay?: MediaOverlay | null;
 };

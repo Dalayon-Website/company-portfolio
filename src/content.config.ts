@@ -70,7 +70,7 @@ const slideshowSection = z.object({
   _template: z.literal('slideshow'),
   hidden: z.boolean().nullish(),
   layout: sectionLayout.extend({
-    slideHeight: z.enum(['short', 'medium', 'tall']).nullish(),
+    slideHeight: z.enum(['adapt', 'adapt-first', 'short', 'medium', 'tall']).nullish(),
     contentPosition: z.enum(['overlay', 'below']).nullish(),
   }).nullish(),
   slides: z.array(photo.extend({
@@ -79,6 +79,7 @@ const slideshowSection = z.object({
     text: z.string().nullish(),
     buttonLabel: z.string().nullish(),
     href: z.string().nullish(),
+    linkSlide: z.boolean().nullish(),
     position: z.object({
       horizontal: z.enum(['left', 'center', 'right']).nullish(),
       vertical: z.enum(['top', 'middle', 'bottom']).nullish(),
@@ -86,7 +87,7 @@ const slideshowSection = z.object({
     overlay: mediaOverlay.extend({ mode: z.enum(['default', 'off', 'solid', 'gradient']).nullish() }).nullish(),
   }).nullable()).nullish(),
   playback: z.object({
-    navigation: z.enum(['both', 'arrows', 'dots']).nullish(),
+    navigation: z.enum(['both', 'arrows', 'dots', 'none']).nullish(),
     autoRotate: z.boolean().nullish(),
     interval: z.string().nullish(),
   }).nullish(),

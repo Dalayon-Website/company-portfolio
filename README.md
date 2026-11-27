@@ -78,7 +78,11 @@ Hero images appear behind the text by default. Use **Layout & typography → Ima
 
 Use **Add section** in the **Template** group to insert an existing section. For Image and Gallery, choose your images in the media picker and provide alt text for meaningful images. In Call to Action, enter the button label and a site path or HTTPS destination.
 
-Choose **Slideshow** to add a set of slides to the current page. Under **Slides**, add and reorder the images, optional mobile crops, headings, text, and buttons. **Layout** controls the slide height and puts copy over or below the image. **Playback** sets the navigation and optional auto-rotation. Selecting a slide in the outline holds it in view while you edit.
+Choose **Slideshow** to add slides to the current page. Under **Slides**, add and reorder images, optional mobile images, headings, text, and buttons. Turn on **Make slide clickable** to use the same **Button destination** for the whole banner. Leave **Button label** blank to link the banner without showing a button.
+
+In **Layout**, choose **Slide height → Adapt to image** to use the proportions of each slide’s desktop or mobile image. Choose **Adapt to first slide image** to use the first visible slide with an image as the height reference. Later images fill that same area and can crop if their proportions differ. Top and bottom padding both default to **None**. Content can sit over or below the image.
+
+In **Playback**, choose arrows, dots, both, or **None**. The arrows sit midway down the image and the dots sit over its bottom edge. Drag or swipe to bring the next or previous slide into view. Release after a short drag to return to the current slide. You can also focus the slideshow and use the left and right arrow keys. Auto-rotation pauses on hover and resumes when the pointer leaves. Press **Escape** while focused on the slideshow to stop auto-rotation. Selecting a slide in Tina’s outline holds it in view while you edit.
 
 Open a slide with copy over an image to see **Text position** and **Media overlay**. The defaults place copy at the bottom left over the original gradient. Choose **Solid** or **Gradient** for a custom color and opacity, or choose **Off** to remove the tint. Use **Slideshow → Layout → Section width → Edge to edge** to extend the whole slideshow across the page.
 

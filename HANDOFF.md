@@ -78,6 +78,22 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 
 ## Change log
 
+### 2026-11-28 — Adjacent slide reveal while dragging
+
+- The previous or next slide enters the frame as the pointer moves. A short drag returns to the current slide, and a longer drag completes the transition. The slideshow reuses the existing images and loads the incoming one when the drag reveals it.
+- Chrome verified both directions on desktop and mobile, reversing a drag, snap-back, reduced motion, and dragging a clickable banner in Tina. The Astro type check and static build passed.
+
+### 2026-11-28 — First slide height for the homepage
+
+- **Adapt to first slide image** sizes the slideshow from its first visible image. Astro reads the desktop and mobile proportions and includes them in the rendered page. Later slides fill the same image area.
+- The homepage uses this mode, and the first banner links to its saved **Button destination**. Chrome verified consistent heights across both slides in Desktop and Mobile in Tina and in a production build. The Astro type check passed.
+
+### 2026-11-28 — Slideshow sizing and playback
+
+- Slideshow now offers **Adapt to image** for desktop and mobile image proportions. Top and bottom padding default to **None**. **Playback → Navigation** adds **None**, with arrows centered over the image and dots along the bottom when enabled.
+- Auto-rotation pauses on hover and resumes on pointer leave. Mouse drag, touch swipe, and keyboard navigation work with every navigation setting. The play and pause buttons are gone. Each slide can use its **Button destination** for the whole banner, including image-only slides.
+- Chrome checks covered desktop and mobile sizing, both control placements, hover playback, safe dragging over links, published destination filtering, and live editing in Tina. The Astro type check and static build passed. The public slideshow script loads only on pages with multiple slides.
+
 ### 2026-11-28 — Preview inspector and history shortcuts
 
 - The toolbar has a Preview inspector toggle beside Desktop and Mobile. It starts on for click-to-edit. Turning it off clears the preview outlines and lets links and controls respond normally. **Ctrl+Shift+I** also toggles it.

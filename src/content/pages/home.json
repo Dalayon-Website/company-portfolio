@@ -2,6 +2,43 @@
   "title": "DALAYON",
   "sections": [
     {
+      "slides": [
+        {
+          "image": "/uploads/BF_Home_Page_Banner_-_Desktop_v2.webp",
+          "mobileImage": "/uploads/BF_Home_Page_Banner_-_Mobile_v2.webp",
+          "heading": "asdas",
+          "text": "dsadsa",
+          "buttonLabel": "asdasda",
+          "href": "/",
+          "linkSlide": true,
+          "position": {
+            "horizontal": "center",
+            "vertical": "middle"
+          },
+          "overlay": {
+            "mode": "gradient"
+          }
+        },
+        {
+          "image": "/uploads/Desktop___Cream_ticket.png",
+          "mobileImage": "/uploads/Mobile___Cream_ticket.png"
+        }
+      ],
+      "layout": {
+        "slideHeight": "adapt-first",
+        "contentPosition": "overlay",
+        "sectionWidth": "edge",
+        "topSpacing": "none",
+        "bottomSpacing": "none"
+      },
+      "playback": {
+        "navigation": "both",
+        "autoRotate": true,
+        "interval": "10"
+      },
+      "_template": "slideshow"
+    },
+    {
       "heading": "DALAYON",
       "body": "Company portfolio",
       "buttonLabel": "View our work",
@@ -23,12 +60,6 @@
       "heading": "banner",
       "image": "/uploads/Desktop___Cream_ticket.png",
       "_template": "image"
-    },
-    {
-      "slides": [
-        {}
-      ],
-      "_template": "slideshow"
     }
   ]
 }

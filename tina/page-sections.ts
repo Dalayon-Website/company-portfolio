@@ -209,6 +209,10 @@ const slideshow: Template = {
         { type: 'string', name: 'buttonLabel', label: 'Button label' },
         buttonDestination('href', 'Button destination', 'Choose a published page or enter a site path or HTTPS address.'),
         {
+          type: 'boolean', name: 'linkSlide', label: 'Make slide clickable',
+          description: 'Use the button destination for the whole slide. The button label can be left blank.',
+        },
+        {
           type: 'object', name: 'position', label: 'Text position',
           fields: [
             {
@@ -249,8 +253,14 @@ const slideshow: Template = {
       fields: [
         {
           type: 'string', name: 'slideHeight', label: 'Slide height',
-          description: 'Sets the minimum image area. A slide can expand to fit longer text.',
-          options: [{ value: 'short', label: 'Short' }, { value: 'medium', label: 'Medium' }, { value: 'tall', label: 'Tall' }],
+          description: 'Size each slide to its own image or use the first visible image to set a shared height.',
+          options: [
+            { value: 'adapt', label: 'Adapt to image' },
+            { value: 'adapt-first', label: 'Adapt to first slide image' },
+            { value: 'short', label: 'Short' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'tall', label: 'Tall' },
+          ],
           ui: { format: (value) => value || 'medium' },
         },
         {
@@ -258,9 +268,16 @@ const slideshow: Template = {
           options: [{ value: 'overlay', label: 'Over the image' }, { value: 'below', label: 'Below the image' }],
           ui: { format: (value) => value || 'overlay' },
         },
-        ...slideshowLayout.fields.map((field) => field.name === 'sectionWidth'
-          ? { ...field, options: [...field.options, { value: 'edge', label: 'Edge to edge' }] }
-          : field),
+        ...slideshowLayout.fields.map((field) => {
+          if (field.name === 'sectionWidth') {
+            return { ...field, options: [...field.options, { value: 'edge', label: 'Edge to edge' }] };
+          }
+          return {
+            ...field,
+            options: field.options.filter(({ value }) => value !== 'default'),
+            ui: { format: (value?: string | null) => !value || value === 'default' ? 'none' : value },
+          };
+        }),
       ],
     },
     {
@@ -268,7 +285,12 @@ const slideshow: Template = {
       fields: [
         {
           type: 'string', name: 'navigation', label: 'Navigation',
-          options: [{ value: 'both', label: 'Arrows and dots' }, { value: 'arrows', label: 'Arrows' }, { value: 'dots', label: 'Dots' }],
+          options: [
+            { value: 'both', label: 'Arrows and dots' },
+            { value: 'arrows', label: 'Arrows' },
+            { value: 'dots', label: 'Dots' },
+            { value: 'none', label: 'None' },
+          ],
           ui: { format: (value) => value || 'both' },
         },
         { type: 'boolean', name: 'autoRotate', label: 'Auto-rotate slides' },
