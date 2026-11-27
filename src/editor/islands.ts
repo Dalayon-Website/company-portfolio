@@ -20,7 +20,11 @@ export const islands = {
     fetch: () => getHeaderGroup(),
     component: SiteHeader,
     wrapper: { tag: 'div' },
-    propsFromData: (result) => ({ group: (result as QueryResult<HeaderGroupQuery>).data.headerGroup, settings: siteSettings }),
+    propsFromData: (result) => ({
+      group: (result as QueryResult<HeaderGroupQuery>).data.headerGroup,
+      settings: siteSettings,
+      preview: true,
+    }),
   },
   'footer-group': {
     fetch: () => getFooterGroup(),

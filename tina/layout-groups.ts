@@ -1,6 +1,7 @@
 import type { Collection, TinaField } from 'tinacms';
 import { isExternalSiteLink, isInternalSiteLink } from '../src/lib/site-links';
-import { layoutField } from './page-sections';
+import { LinkDestination } from './link-destination';
+import { hiddenField, layoutField } from './page-sections';
 
 function linkList(name: string, label: string, description: string, externalOnly = false): TinaField {
   return {
@@ -13,21 +14,23 @@ function linkList(name: string, label: string, description: string, externalOnly
       itemProps: (item) => ({ label: item?.label || 'New link' }),
     },
     fields: [
-      { type: 'string', name: 'label', label: 'Label', required: true },
+      { type: 'string', name: 'label', label: 'Label', description: 'Enter the text visitors should see.' },
       {
         type: 'string',
         name: 'href',
         label: 'Destination',
-        required: true,
+        description: externalOnly ? 'Enter a full HTTPS address.' : 'Enter a site path or HTTPS address. Both a label and a valid destination are needed to display a link.',
         ui: {
+          ...(externalOnly ? {} : { component: LinkDestination }),
           validate: (value: unknown) => {
-            if (typeof value !== 'string' || !value.trim()) return 'Enter a destination.';
+            if (typeof value !== 'string' || !value.trim()) return undefined;
             const href = value.trim();
             if (isExternalSiteLink(href) || (!externalOnly && isInternalSiteLink(href))) return undefined;
             return externalOnly ? 'Use an https:// address.' : 'Use a site path such as /work/ or an https:// address.';
           },
         },
       },
+      hiddenField,
     ],
   };
 }
@@ -54,14 +57,16 @@ export const headerCollection = {
           fields: [
             linkList('links', 'Header links', 'Drag to reorder. Published pages opted into navigation are added after these links.'),
             layout(),
+            hiddenField,
           ],
         },
         {
           name: 'announcement',
           label: 'Announcement bar',
           fields: [
-            { type: 'string', name: 'text', label: 'Announcement', required: true },
+            { type: 'string', name: 'text', label: 'Announcement', description: 'Add a message to show the announcement bar on the site.' },
             layout(),
+            hiddenField,
           ],
         },
       ],
@@ -90,6 +95,7 @@ export const footerCollection = {
             linkList('links', 'Footer links', 'Drag to reorder. Links to draft or missing pages are hidden.'),
             linkList('socialLinks', 'Social links', 'Use the full https:// address for each profile.', true),
             layout(),
+            hiddenField,
           ],
         },
         {
@@ -99,6 +105,7 @@ export const footerCollection = {
             { type: 'string', name: 'heading', label: 'Heading' },
             { type: 'string', name: 'text', label: 'Text', ui: { component: 'textarea' } },
             layout(),
+            hiddenField,
           ],
         },
       ],

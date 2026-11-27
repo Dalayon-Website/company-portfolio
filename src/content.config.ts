@@ -7,6 +7,7 @@ const photo = z.object({
   image: z.string().nullish(),
   alt: z.string().nullish(),
   caption: z.string().nullish(),
+  hidden: z.boolean().nullish(),
 });
 
 const sectionLayout = z.object({
@@ -37,7 +38,7 @@ const pageSection = z.object({
 
 const projectSection = z.union([
   pageSection,
-  z.object({ _template: z.literal('story'), layout: sectionLayout.nullish() }),
+  z.object({ _template: z.literal('story'), layout: sectionLayout.nullish(), hidden: z.boolean().nullish() }),
 ]);
 
 const sitePages = defineCollection({
@@ -54,6 +55,7 @@ const sitePages = defineCollection({
   }),
   schema: z.object({
     title: z.string().min(1),
+    hideTitle: z.boolean().nullish(),
     draft: z.boolean().default(true),
     showInNavigation: z.boolean().default(false),
     sections: z.array(pageSection).default([]),
@@ -64,6 +66,7 @@ const projects = defineCollection({
   loader: glob({ base: './src/content/projects', pattern: '**/*.md' }),
   schema: z.object({
     title: z.string().min(1),
+    hideTitle: z.boolean().nullish(),
     summary: z.string().min(1),
     cover: z.string().optional(),
     coverAlt: z.string().optional(),

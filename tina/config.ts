@@ -1,10 +1,15 @@
-import { defineConfig, type Collection } from 'tinacms';
+import { defineConfig, type Collection, type TinaField } from 'tinacms';
 import { makeSitePageSlug } from '../src/lib/site-page-slug';
 import { defaultStorySections } from '../src/lib/page-sections';
 import { settingsCollection } from './site-settings';
 import { footerCollection, headerCollection } from './layout-groups';
-import { keepGroupDraft, pageGroupLabel, pageGroupsField } from './page-groups';
+import { keepGroupDraft, pageGroupLabel, withPageControls } from './page-groups';
 import { projectSectionsField, sectionsField, workSectionsField } from './page-sections';
+
+const hideTitleField: TinaField = {
+  type: 'boolean', name: 'hideTitle', label: 'Hide page title',
+  description: 'Hide the visible title while keeping the page name in the browser tab and navigation.',
+};
 
 const homepage: Collection = {
   name: 'page',
@@ -38,6 +43,7 @@ const pages: Collection = {
   defaultItem: () => ({ draft: true, showInNavigation: false }),
   fields: [
     { type: 'string', name: 'title', label: 'Page title', isTitle: true, required: true },
+    hideTitleField,
     { type: 'boolean', name: 'draft', label: 'Draft', description: 'Keep this on until the page is ready to publish.' },
     { type: 'boolean', name: 'showInNavigation', label: 'Show in main navigation' },
     sectionsField,
@@ -55,6 +61,7 @@ const work: Collection = {
   },
   fields: [
     { type: 'string', name: 'title', label: 'Browser tab title', isTitle: true, required: true },
+    hideTitleField,
     workSectionsField,
   ],
 };
@@ -68,6 +75,7 @@ const projects: Collection = {
   defaultItem: () => ({ draft: true, sections: defaultStorySections }),
   fields: [
     { type: 'string', name: 'title', label: 'Project title', isTitle: true, required: true },
+    hideTitleField,
     { type: 'string', name: 'summary', label: 'Summary', required: true, ui: { component: 'textarea' } },
     { type: 'image', name: 'cover', label: 'Cover image' },
     { type: 'string', name: 'coverAlt', label: 'Cover image description' },
@@ -90,7 +98,7 @@ export default defineConfig({
     const initialValues = projectPath && formConfig.initialValues?.sections == null
       ? { ...formConfig.initialValues, sections: defaultStorySections }
       : formConfig.initialValues;
-    return keepGroupDraft(createForm({ ...formConfig, label, initialValues, fields: [pageGroupsField, ...(formConfig.fields ?? [])] }));
+    return keepGroupDraft(withPageControls(createForm({ ...formConfig, label, initialValues })));
   },
-  schema: { collections: [homepage, pages, work, projects, headerCollection, footerCollection, settingsCollection] },
+  schema: { collections: [pages, projects, homepage, work, headerCollection, footerCollection, settingsCollection] },
 });

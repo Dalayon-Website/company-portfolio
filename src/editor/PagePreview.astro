@@ -22,7 +22,7 @@ const [header, footer] = await Promise.all([getHeaderGroup(activeGroup === 'head
 <Layout title={title} includeSiteName={includeSiteName} showSiteChrome={false}>
   <SiteChrome settings={siteSettings}>
     <TinaIsland slot="header" name="header-group" wrapper={islands['header-group'].wrapper} primary={activeGroup === 'header'}>
-      <SiteHeader group={header.data.headerGroup ?? headerGroup} settings={siteSettings} />
+      <SiteHeader group={header.data.headerGroup ?? headerGroup} settings={siteSettings} preview />
     </TinaIsland>
     <slot />
     <TinaIsland slot="footer" name="footer-group" wrapper={islands['footer-group'].wrapper} primary={activeGroup === 'footer'}>

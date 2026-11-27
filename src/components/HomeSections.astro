@@ -17,7 +17,7 @@ interface Props {
 
 const { data, showTitle = false, inquiryEmail = siteSettings.navigation?.inquiryEmail } = Astro.props;
 const sections = (data.sections ?? []).flatMap((section) => {
-  if (!section) return [];
+  if (!section || section.hidden) return [];
   return [{ section, type: getSectionType(section) }];
 });
 const storyIndex = Astro.slots.has('story') ? sections.findIndex(({ type }) => type === 'story') : -1;
@@ -26,7 +26,7 @@ const projects = sections.some(({ type }) => type === 'work' || type === 'listin
 const featured = projects.filter(({ data }) => data.featured);
 ---
 
-{titleIndex === -1 && (showTitle ? (
+{titleIndex === -1 && (showTitle && !data.hideTitle ? (
   <div class="section">
     <h1 data-tina-field={tinaField(data, 'title') || undefined}>{data.title}</h1>
   </div>
@@ -42,7 +42,7 @@ const featured = projects.filter(({ data }) => data.featured);
   const Heading = index === titleIndex ? 'h1' : 'h2';
   const email = section.email?.trim() || inquiryEmail?.trim();
   const href = section.buttonHref?.trim();
-  const photos = (section.photos ?? []).filter((photo): photo is SectionPhotoData => Boolean(photo && sectionImagePath(photo.image)));
+  const photos = (section.photos ?? []).filter((photo): photo is SectionPhotoData => Boolean(photo && !photo.hidden && sectionImagePath(photo.image)));
   const buttonClass = ['button', { 'button-secondary': section.buttonStyle === 'secondary' }];
   return (
     <section
@@ -55,7 +55,7 @@ const featured = projects.filter(({ data }) => data.featured);
       data-tina-field={tinaField(section) || undefined}
     >
       {section.eyebrow?.trim() && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}>{section.eyebrow}</p>}
-      <Heading data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</Heading>
+      <Heading class:list={[{ 'visually-hidden': type === 'listing' && index === titleIndex && data.hideTitle }]} data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</Heading>
       {section.body && <p class="section-copy" data-tina-field={tinaField(section, 'body') || undefined}>{section.body}</p>}
       {section.supportingText?.trim() && <p class="section-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}>{section.supportingText}</p>}
       {type === 'hero' && section.buttonLabel && (

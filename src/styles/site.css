@@ -59,6 +59,15 @@ p { margin: 0 0 1rem; }
 }
 
 .site-announcement p { margin: 0; }
+.site-announcement__placeholder {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-color-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .site-header, .site-footer, .site-announcement { font-size: var(--section-text-size, inherit); }
 
 .site .wordmark {

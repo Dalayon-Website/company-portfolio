@@ -1,11 +1,6 @@
 import settings from '../content/settings/site.json';
 import type { SiteAppearance } from './site-theme';
 
-export type SiteLink = {
-  label: string;
-  href: string;
-};
-
 type SiteBrand = {
   siteName?: string | null;
   logo?: string | null;

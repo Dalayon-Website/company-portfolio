@@ -20,4 +20,6 @@ export type EditorPage = {
   name: string;
   path: string;
   url: string;
+  publishedUrl?: string;
+  showInNavigation?: boolean;
 };

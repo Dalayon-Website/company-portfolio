@@ -13,7 +13,7 @@ interface Props {
 const { group } = Astro.props;
 const { publishedPaths } = await getPublishedNavigation();
 const sections = (group.sections ?? []).flatMap((section) => {
-  if (!section) return [];
+  if (!section || section.hidden) return [];
   const type = getSectionType(section);
   const links = getVisibleLinks(section.links, publishedPaths);
   const socialLinks = getVisibleLinks(section.socialLinks);

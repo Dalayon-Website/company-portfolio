@@ -1,14 +1,6 @@
 import { getProjects, projectPath } from './projects';
 import { getSitePages } from './site-pages';
-import { isExternalSiteLink, isInternalSiteLink } from './site-links';
-import type { SiteLink } from './site-settings';
-
-type LinkList = ReadonlyArray<SiteLink | null> | null | undefined;
-
-function linkPath(href: string) {
-  const path = new URL(href, 'https://example.invalid').pathname;
-  return path.endsWith('/') ? path : path + '/';
-}
+import { getAutomaticHeaderLinks, internalLinkPath, isExternalSiteLink, type SiteLink, type SiteLinkList } from './site-links';
 
 export async function getPublishedNavigation() {
   const [pages, projects] = await Promise.all([getSitePages(), getProjects()]);
@@ -23,23 +15,21 @@ export async function getPublishedNavigation() {
   return { publishedPages, publishedPaths };
 }
 
-export function getVisibleLinks(links: LinkList, publishedPaths?: ReadonlySet<string>) {
+export function getVisibleLinks(links: SiteLinkList, publishedPaths?: ReadonlySet<string>) {
   return (links ?? []).filter((link): link is SiteLink => {
-    if (!link?.label?.trim() || !link.href?.trim()) return false;
+    if (link?.hidden || !link?.label?.trim() || !link.href?.trim()) return false;
     const href = link.href.trim();
-    return isExternalSiteLink(href) ||
-      (isInternalSiteLink(href) && publishedPaths?.has(linkPath(href)) === true);
+    const path = internalLinkPath(href);
+    return isExternalSiteLink(href) || (path !== undefined && publishedPaths?.has(path) === true);
   });
 }
 
-export async function getHeaderLinks(links: LinkList) {
+export async function getHeaderLinks(links: SiteLinkList) {
   const { publishedPages, publishedPaths } = await getPublishedNavigation();
   const header = getVisibleLinks(links, publishedPaths);
-  const headerPaths = new Set(header.map(({ href }) => href.trim()).filter(isInternalSiteLink).map(linkPath));
-  const automaticLinks = publishedPages
-    .filter(({ id, data }) => data.showInNavigation && !headerPaths.has('/' + id + '/'))
-    .sort((a, b) => a.data.title.localeCompare(b.data.title))
+  const candidates = publishedPages
+    .filter(({ data }) => data.showInNavigation)
     .map(({ id, data }) => ({ label: data.title, href: '/' + id + '/' }));
 
-  return [...header, ...automaticLinks];
+  return [...header, ...getAutomaticHeaderLinks(links, candidates)];
 }

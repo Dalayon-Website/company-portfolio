@@ -4,6 +4,7 @@ export type SectionPhotoData = {
   image?: string | null;
   alt?: string | null;
   caption?: string | null;
+  hidden?: boolean | null;
 };
 
 export function sectionImagePath(image?: string | null) {

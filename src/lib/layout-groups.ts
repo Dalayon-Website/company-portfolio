@@ -2,13 +2,13 @@ import header from '../content/header/header.json';
 import footer from '../content/footer/footer.json';
 import type { SectionType } from './page-sections';
 import type { SectionLayout } from './section-layout';
-import type { SiteLink } from './site-settings';
+import type { SiteLinkInput } from './site-links';
 
 export type LayoutSection = SectionType & {
   heading?: string | null;
   text?: string | null;
-  links?: ReadonlyArray<SiteLink | null> | null;
-  socialLinks?: ReadonlyArray<SiteLink | null> | null;
+  links?: ReadonlyArray<SiteLinkInput | null> | null;
+  socialLinks?: ReadonlyArray<SiteLinkInput | null> | null;
   layout?: SectionLayout | null;
 };
 

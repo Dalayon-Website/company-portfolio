@@ -4,6 +4,7 @@ import type { SectionPhotoData } from './section-media';
 export type SectionType = {
   _template?: string | null;
   __typename?: string | null;
+  hidden?: boolean | null;
 };
 
 export type PageSection = SectionType & SectionPhotoData & {
@@ -21,6 +22,7 @@ export type PageSection = SectionType & SectionPhotoData & {
 
 export type PageTemplate = {
   title?: string;
+  hideTitle?: boolean | null;
   sections?: ReadonlyArray<PageSection | null> | null;
 };
 

@@ -14,7 +14,9 @@ Use the port printed by Astro if it differs. Choose **Enter Edit Mode** to start
 
 ## Edit a page template
 
-Choose a page in the visual editor. **Header**, **Template**, and **Footer** share one preview. **Template** opens first and shows the current page's sections. Use **+** beside **Sections** to add a section and drag its handle to reorder it. **Save** writes changes for the active group. You can switch groups while edits are pending.
+Choose a page or case study in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes. Manage pages, case studies, and Global Settings from Tina’s main menu.
+
+Selecting a section or block opens its settings in the sidebar. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
 
 The Work index has a **Project listing** section that displays published case studies. Each case study has a **Case study story** section that displays the title, summary, cover, and **Story content** from that case study.
 
@@ -24,7 +26,7 @@ Open a section under **Sections**. In **Layout & typography**, use **Use global 
 
 ## Add a new section type
 
-Use **Sections +** on the homepage or a standalone page to insert an existing section. For Image and Gallery, choose your images in the media picker and provide alt text for meaningful images. In Call to Action, enter the button label and a site path or HTTPS destination.
+Use **Add section** in the **Template** group to insert an existing section. For Image and Gallery, choose your images in the media picker and provide alt text for meaningful images. In Call to Action, enter the button label and a site path or HTTPS destination.
 
 To extend the page Template menu, add a section template in `tina/page-sections.ts`, include its template name and saved fields in `src/content.config.ts`, and render it in `src/components/HomeSections.astro` or a component it uses. Use the same template name in all three places. Restart the local dev command if the editor still shows the previous schema.
 
@@ -34,9 +36,9 @@ Open **Global Settings** in TinaCMS. **Brand** contains the site name, logo, and
 
 Under **Buttons**, open **Primary** or **Secondary** to set background, text, and border colors. Use the palette or set a custom color with the picker or a hex code. Clear the custom color to use the palette selection again.
 
-Open **Header** or **Footer** from a page preview to edit the group across the site. In **Main header**, arrange **Header links** or add an **Announcement bar** to the group. In **Main footer**, manage footer text, links, and social links. Use a site path such as `/work/` or a full HTTPS address. Social links use HTTPS addresses.
+Open **Header** or **Footer** from a page preview to edit the group across the site. In **Main header**, arrange **Header links** or add an **Announcement bar** to the group. In **Main footer**, manage footer text, links, and social links. For each link, enter a label and choose a published page or enter its destination manually. Social links use full HTTPS addresses.
 
-The header lists your links first, followed by published pages opted into **Show in main navigation**. Add a page to Header links if you want to choose its exact position. Links to draft or missing site pages stay hidden. Set the default inquiry email under **Global Settings → Contact**. A Contact section’s own email takes precedence.
+The header lists your links first, followed by published pages opted into **Show in main navigation**. The outline marks those pages **Automatic**. Choose **Add to list** to edit the link or reorder it, then save the Header group. To remove an automatic link, turn off **Show in main navigation** for that page. Links to draft or missing site pages stay hidden. Set the default inquiry email under **Global Settings → Contact**. A Contact section’s own email takes precedence.
 
 ## Create standalone pages
 

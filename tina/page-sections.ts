@@ -2,6 +2,8 @@ import type { Collection, Template, TinaField } from 'tinacms';
 import { sectionLayoutControls } from '../src/lib/section-layout';
 import { isExternalSiteLink, isInternalSiteLink } from '../src/lib/site-links';
 
+export const hiddenField: TinaField = { type: 'boolean', name: 'hidden', label: 'Hide on site' };
+
 const photoFields = [
   { type: 'image', name: 'image', label: 'Image', required: true },
   { type: 'string', name: 'alt', label: 'Alt text', description: 'Describe meaningful images for people using screen readers.' },
@@ -110,7 +112,7 @@ export const sectionsField = {
           name: 'photos',
           label: 'Images',
           list: true,
-          fields: photoFields,
+          fields: [...photoFields, hiddenField],
           ui: { itemProps: (photo) => ({ label: photo?.caption || photo?.alt || 'Image' }) },
         },
       ],
@@ -155,6 +157,7 @@ export const sectionsField = {
         if (name === 'buttonTextSize') return template.name === 'hero';
         return name !== 'mediaWidth' || template.name === 'image' || template.name === 'gallery';
       }),
+      hiddenField,
     ],
   })),
 } satisfies NonNullable<Collection['fields']>[number];
@@ -170,6 +173,7 @@ export const workSectionsField = {
         { type: 'string', name: 'heading', label: 'Heading', required: true },
         { type: 'string', name: 'body', label: 'Introduction', ui: { component: 'textarea' } },
         layoutField((name) => name !== 'mediaWidth' && name !== 'buttonTextSize'),
+        hiddenField,
       ],
     },
     ...sectionsField.templates,
@@ -182,7 +186,7 @@ export const projectSectionsField = {
     {
       name: 'story',
       label: 'Case study story',
-      fields: [layoutField((name) => ['sectionWidth', 'headingSize', 'textSize', 'topSpacing', 'bottomSpacing'].includes(name))],
+      fields: [layoutField((name) => ['sectionWidth', 'headingSize', 'textSize', 'topSpacing', 'bottomSpacing'].includes(name)), hiddenField],
     },
     ...sectionsField.templates,
   ],
