@@ -3,7 +3,7 @@ import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import PagePreview from './PagePreview.astro';
 import HomeSections from '../components/HomeSections.astro';
 import { isSitePageSlug } from '../lib/site-page-slug';
-import { getSitePage } from './data';
+import { getPagePreview, type PagePreviewScope } from './data';
 import { islands } from './islands';
 
 export const prerender = false;
@@ -11,11 +11,12 @@ export const prerender = false;
 const { slug } = Astro.params;
 if (!slug || !isSitePageSlug(slug)) return new Response('Page not found', { status: 404 });
 
-const { data: { sitePage } } = await getSitePage(slug);
+const scope = { document: 'sitePage', relativePath: slug + '.json', group: 'template' } satisfies PagePreviewScope;
+const { data } = await getPagePreview(scope);
 ---
 
-<PagePreview page={sitePage} includeSiteName>
-  <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={{ slug }} primary>
-    <HomeSections data={sitePage} showTitle />
+<PagePreview page={data.sitePage} chrome={data} scope={scope} includeSiteName>
+  <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={scope} primary>
+    <HomeSections data={data.sitePage} showTitle />
   </TinaIsland>
 </PagePreview>

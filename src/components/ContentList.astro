@@ -1,6 +1,9 @@
 ---
+import RichCopy from './RichCopy.astro';
+import type { RichCopy as CopyValue } from '../lib/rich-copy';
+
 interface Props {
-  entries: { href: string; title: string; summary: string }[];
+  entries: { href: string; title: string; summary: CopyValue }[];
   emptyMessage: string;
   heading?: 'h2' | 'h3';
 }
@@ -13,7 +16,7 @@ const { entries, emptyMessage, heading: Heading = 'h3' } = Astro.props;
     {entries.map(({ href, title, summary }) => (
       <li>
         <Heading><a href={href}>{title}</a></Heading>
-        <p>{summary}</p>
+        <p><RichCopy value={summary} inline /></p>
       </li>
     ))}
   </ul>

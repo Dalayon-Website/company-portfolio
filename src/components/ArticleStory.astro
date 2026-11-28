@@ -1,12 +1,14 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import type { RichCopy as CopyValue } from '../lib/rich-copy';
 import { sectionImagePath } from '../lib/section-media';
 
 interface Props {
   entry: {
     title: string;
     hideTitle?: boolean | null;
-    summary: string;
+    summary: CopyValue;
     cover?: string | null;
     coverAlt?: string | null;
     draft?: boolean | null;
@@ -29,7 +31,7 @@ const postDate = date && !Number.isNaN(date.getTime()) ? date : undefined;
   {postDate && <time datetime={postDate.toISOString()} data-tina-field={tinaField(entry, 'date') || undefined}>
     {new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(postDate)}
   </time>}
-  <p data-tina-field={tinaField(entry, 'summary') || undefined}>{entry.summary}</p>
+  <p data-tina-field={tinaField(entry, 'summary') || undefined}><RichCopy value={entry.summary} inline /></p>
   {cover && <img src={cover} alt={entry.coverAlt ?? ''} data-tina-field={tinaField(entry, 'cover') || undefined} />}
   <div data-tina-field={tinaField(entry, 'body') || undefined}>
     <slot />

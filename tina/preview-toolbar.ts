@@ -26,7 +26,7 @@ const viewportStyles = `
   flex-direction: column;
 }
 
-[data-dalayon-preview-viewport] > #tina-iframe {
+[data-dalayon-preview-viewport] > :is(#tina-iframe, [data-dalayon-link-preview]) {
   flex: 1 1 0;
   min-block-size: 0;
   block-size: auto;
@@ -34,10 +34,42 @@ const viewportStyles = `
 }
 
 [data-dalayon-preview-viewport="mobile"] { background: #ebeff5; }
-[data-dalayon-preview-viewport="mobile"] > #tina-iframe {
+[data-dalayon-preview-viewport="mobile"] > :is(#tina-iframe, [data-dalayon-link-preview]) {
   align-self: center;
   inline-size: min(100%, 390px);
   box-shadow: 0 0 0 1px #d8dce5;
+}
+
+[data-dalayon-preview-viewport][data-dalayon-link-open] > #tina-iframe { display: none; }
+
+[data-dalayon-link-preview] {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+[data-dalayon-link-preview] > iframe {
+  flex: 1 1 0;
+  min-block-size: 0;
+  width: 100%;
+  border: 0;
+}
+
+[data-dalayon-link-address] {
+  flex: 0 1 32rem;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid #d8dce5;
+  border-radius: 4px;
+  color: #30394d;
+  font: 12px/1.5 system-ui, sans-serif;
+}
+
+[data-dalayon-link-preview] > p {
+  margin: 0;
+  padding: 5px 10px;
+  color: #545d71;
+  font: 12px/1.5 system-ui, sans-serif;
 }
 
 [data-dalayon-preview-toolbar] {
@@ -127,6 +159,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
   let host: HTMLElement | null = null;
   let inspector: ReturnType<typeof attachPreviewInspector>;
   let detachPreview: (() => void) | undefined;
+  let closeLinkPreview: (() => void) | undefined;
   const buttons = previewModes.map(({ value, label, description }) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -203,12 +236,68 @@ export function installPreviewToolbar(cms: TinaCMS) {
     if (direction && replayEdit(direction)) event.preventDefault();
   }
 
+  function openLinkPreview(link: HTMLAnchorElement) {
+    const viewport = host;
+    if (!viewport) return;
+    closeLinkPreview?.();
+
+    const panel = document.createElement('section');
+    panel.dataset.dalayonLinkPreview = '';
+    panel.setAttribute('aria-label', 'Link preview');
+    const bar = document.createElement('div');
+    bar.dataset.dalayonPreviewToolbar = '';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = 'Back to editing';
+    const address = document.createElement('input');
+    address.dataset.dalayonLinkAddress = '';
+    address.readOnly = true;
+    address.value = link.href;
+    address.setAttribute('aria-label', 'Destination address');
+    bar.append(back, address);
+    panel.append(bar);
+
+    const destination = document.createElement('iframe');
+    destination.title = 'Link destination';
+    if (link.origin !== window.location.origin) {
+      destination.setAttribute('sandbox', 'allow-scripts allow-forms');
+      destination.referrerPolicy = 'no-referrer';
+      const message = document.createElement('p');
+      message.textContent = 'If this site blocks embedded previews, copy its address above.';
+      panel.append(message);
+    }
+    destination.src = link.href;
+    panel.append(destination);
+
+    closeLinkPreview = () => {
+      panel.remove();
+      viewport.removeAttribute('data-dalayon-link-open');
+      closeLinkPreview = undefined;
+    };
+    back.addEventListener('click', () => {
+      closeLinkPreview?.();
+      if (link.isConnected) link.focus({ preventScroll: true });
+      else inspectorButton.focus();
+    });
+
+    // Keep the live Tina iframe mounted so the sidebar retains its forms and unsaved edits.
+    viewport.append(panel);
+    viewport.setAttribute('data-dalayon-link-open', '');
+    back.focus();
+  }
+
   function attachFrame() {
     detachPreview?.();
     inspector = undefined;
     const doc = frame?.contentDocument;
     if (doc) {
-      const currentInspector = attachPreviewInspector(doc, () => inspecting, () => cms.state.sidebarDisplayState === 'open');
+      const currentInspector = attachPreviewInspector(
+        doc,
+        () => inspecting,
+        () => cms.state.sidebarDisplayState === 'open',
+        () => cms.state.forms.some(({ tinaForm }) => tinaForm.dirty),
+        openLinkPreview,
+      );
       inspector = currentInspector;
       doc.addEventListener('keydown', handleShortcut);
       detachPreview = () => {
@@ -229,8 +318,12 @@ export function installPreviewToolbar(cms: TinaCMS) {
   function mountToolbar() {
     const nextFrame = root?.querySelector<HTMLIFrameElement>('iframe#tina-iframe') ?? null;
     const nextHost = nextFrame?.parentElement ?? null;
-    if (host && host !== nextHost) delete host.dataset.dalayonPreviewViewport;
+    if (host && host !== nextHost) {
+      closeLinkPreview?.();
+      delete host.dataset.dalayonPreviewViewport;
+    }
     if (frame !== nextFrame) {
+      closeLinkPreview?.();
       frame?.removeEventListener('load', attachFrame);
       frame = nextFrame;
       frame?.addEventListener('load', attachFrame);
@@ -249,6 +342,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
     mountToolbar();
   });
   document.addEventListener('keydown', handleShortcut);
+  window.addEventListener('hashchange', () => closeLinkPreview?.());
   updateInspector();
   observer.observe(root, { childList: true, subtree: true });
   mountToolbar();

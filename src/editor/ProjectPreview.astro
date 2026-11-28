@@ -2,7 +2,7 @@
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import PagePreview from './PagePreview.astro';
 import EditorArticle from './EditorArticle.astro';
-import { getProject } from './data';
+import { getPagePreview, type PagePreviewScope } from './data';
 import { islands } from './islands';
 
 export const prerender = false;
@@ -10,11 +10,12 @@ export const prerender = false;
 const { slug } = Astro.params;
 if (!slug) return new Response('Case study not found', { status: 404 });
 
-const { data: { project } } = await getProject(slug);
+const scope = { document: 'project', relativePath: slug + '.md', group: 'template' } satisfies PagePreviewScope;
+const { data } = await getPagePreview(scope);
 ---
 
-<PagePreview page={project} includeSiteName>
-  <TinaIsland name="project" wrapper={islands.project.wrapper} params={{ slug }} primary>
-    <EditorArticle entry={project} index={{ href: '/work/', label: 'All work' }} />
+<PagePreview page={data.project} chrome={data} scope={scope} includeSiteName>
+  <TinaIsland name="project" wrapper={islands.project.wrapper} params={scope} primary>
+    <EditorArticle entry={data.project} index={{ href: '/work/', label: 'All work' }} />
   </TinaIsland>
 </PagePreview>

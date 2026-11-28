@@ -1,5 +1,6 @@
 import type { SectionLayout } from './section-layout';
 import type { SectionPhotoData } from './section-media';
+import type { RichCopy } from './rich-copy';
 
 export type SectionType = {
   _template?: string | null;
@@ -16,20 +17,31 @@ type MediaOverlay = {
 
 export type SlideshowSlide = SectionPhotoData & {
   mobileImage?: string | null;
-  heading?: string | null;
-  text?: string | null;
+  heading?: RichCopy;
+  text?: RichCopy;
   buttonLabel?: string | null;
   href?: string | null;
   linkSlide?: boolean | null;
+  typography?: Pick<SectionLayout, 'headingSize' | 'textSize' | 'buttonTextSize'> | null;
+  colors?: {
+    heading?: string | null;
+    text?: string | null;
+    buttonBackground?: string | null;
+    buttonText?: string | null;
+    buttonBorder?: string | null;
+    buttonHoverBackground?: string | null;
+    buttonHoverText?: string | null;
+    buttonHoverBorder?: string | null;
+  } | null;
   position?: { horizontal?: string | null; vertical?: string | null } | null;
   overlay?: MediaOverlay | null;
 };
 
 export type PageSection = SectionType & SectionPhotoData & {
-  heading?: string | null;
-  body?: string | null;
-  eyebrow?: string | null;
-  supportingText?: string | null;
+  heading?: RichCopy;
+  body?: RichCopy;
+  eyebrow?: RichCopy;
+  supportingText?: RichCopy;
   layout?: (SectionLayout & {
     imagePosition?: string | null;
     alignment?: string | null;
@@ -54,7 +66,16 @@ export type PageSection = SectionType & SectionPhotoData & {
   } | null;
   photos?: ReadonlyArray<SectionPhotoData | null> | null;
   slides?: ReadonlyArray<SlideshowSlide | null> | null;
-  playback?: { navigation?: string | null; autoRotate?: boolean | null; interval?: string | null } | null;
+  playback?: {
+    navigation?: string | null;
+    controlsPosition?: string | null;
+    arrowVisibility?: string | null;
+    draggable?: boolean | null;
+    loop?: boolean | null;
+    autoRotate?: boolean | null;
+    hidePlayPause?: boolean | null;
+    interval?: string | null;
+  } | null;
   email?: string | null;
 };
 

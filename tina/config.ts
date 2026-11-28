@@ -1,5 +1,6 @@
 import { defineConfig, type Collection, type TinaField } from 'tinacms';
 import type { LayoutSection } from '../src/lib/layout-groups';
+import { copyText } from '../src/lib/rich-copy';
 import { makeSitePageSlug } from '../src/lib/site-page-slug';
 import { defaultStorySections } from '../src/lib/page-sections';
 import { settingsCollection } from './site-settings';
@@ -9,6 +10,7 @@ import { sectionsField, sitePageSectionsField, storySectionsField } from './page
 import { pageSeoField } from './seo';
 import { organizeAdminMenu } from './admin-menu';
 import { trackPreviewEdits } from './preview-history';
+import { copyDefault, richCopyField } from './rich-copy';
 import { installPreviewToolbar } from './preview-toolbar';
 
 const hideTitleField: TinaField = {
@@ -61,7 +63,10 @@ function articleFields(titleLabel: string): TinaField[] {
   return [
     { type: 'string', name: 'title', label: titleLabel, isTitle: true, required: true },
     hideTitleField,
-    { type: 'string', name: 'summary', label: 'Summary', required: true, ui: { component: 'textarea' } },
+    {
+      ...richCopyField('summary', 'Summary', 'inline'), required: true,
+      ui: { validate: (value: unknown) => copyText(value) ? undefined : 'Enter a summary.' },
+    },
     { type: 'image', name: 'cover', label: 'Cover image' },
     { type: 'string', name: 'coverAlt', label: 'Cover image description' },
   ];
@@ -133,8 +138,8 @@ export default defineConfig({
       : formConfig.initialValues;
     if (label === 'Header' && Array.isArray(initialValues?.sections)) {
       const sections = initialValues.sections.map((section: LayoutSection | null) =>
-        section?._template === 'announcement' && section.messages == null && section.text?.trim()
-          ? { ...section, messages: [{ text: section.text }], text: null }
+        section?._template === 'announcement' && section.messages == null && typeof section.text === 'string' && section.text.trim()
+          ? { ...section, messages: [{ text: copyDefault(section.text) }], text: null }
           : section);
       initialValues = { ...initialValues, sections };
     }

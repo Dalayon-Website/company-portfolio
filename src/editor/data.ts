@@ -1,28 +1,55 @@
 import { requestWithMetadata } from '@tinacms/astro/data';
 import client from '../../tina/__generated__/client';
+import {
+  BlogPartsFragmentDoc, FooterGroupPartsFragmentDoc, HeaderGroupPartsFragmentDoc, PagePartsFragmentDoc,
+  ProjectPartsFragmentDoc, SitePagePartsFragmentDoc,
+  type BlogQuery, type FooterGroupQuery, type HeaderGroupQuery, type PageQuery, type ProjectQuery, type SitePageQuery,
+} from '../../tina/__generated__/types';
 
 const primaryForm = { priority: 'primary' } as const;
 
-export const getHomepage = (primary = true) =>
-  requestWithMetadata(client.queries.page({ relativePath: 'home.json' }), primary ? primaryForm : undefined);
+type TemplateDocuments = PageQuery & SitePageQuery & ProjectQuery & BlogQuery;
+type TemplateDocument = keyof TemplateDocuments;
+export type PreviewGroup = 'template' | 'header' | 'footer';
+export type PagePreviewScope<T extends TemplateDocument = TemplateDocument> = {
+  document: T;
+  relativePath: string;
+  group: PreviewGroup;
+};
+export type PagePreviewData<T extends TemplateDocument = TemplateDocument> = Pick<TemplateDocuments, T> & HeaderGroupQuery & FooterGroupQuery;
 
-export const getHeaderGroup = (primary = false) =>
-  requestWithMetadata(client.queries.headerGroup({ relativePath: 'header.json' }), primary ? primaryForm : undefined);
+const fragments = {
+  page: { name: 'PageParts', source: PagePartsFragmentDoc },
+  sitePage: { name: 'SitePageParts', source: SitePagePartsFragmentDoc },
+  project: { name: 'ProjectParts', source: ProjectPartsFragmentDoc },
+  blog: { name: 'BlogParts', source: BlogPartsFragmentDoc },
+};
 
-export const getFooterGroup = (primary = false) =>
-  requestWithMetadata(client.queries.footerGroup({ relativePath: 'footer.json' }), primary ? primaryForm : undefined);
+function documentField(field: string, path: string, fragment: string) {
+  return `${field}(relativePath: ${path}) {
+    ... on Document { id _sys { filename basename hasReferences breadcrumbs path relativePath extension } }
+    ...${fragment}
+  }`;
+}
+
+export function getPagePreview<T extends TemplateDocument>({ document, relativePath, group }: PagePreviewScope<T>) {
+  const fragment = fragments[document];
+  const fields = {
+    template: documentField(document, '$relativePath', fragment.name),
+    header: documentField('headerGroup', '"header.json"', 'HeaderGroupParts'),
+    footer: documentField('footerGroup', '"footer.json"', 'FooterGroupParts'),
+  };
+  // Tina opens the first document in a query. A single payload registers all three forms together.
+  const order: PreviewGroup[] = [group, ...(['template', 'header', 'footer'] as const).filter((item) => item !== group)];
+  const query = `query EditorPage($relativePath: String!) { ${order.map((item) => fields[item]).join('\n')} }
+    ${fragment.source}\n${HeaderGroupPartsFragmentDoc}\n${FooterGroupPartsFragmentDoc}`;
+  const variables = { relativePath };
+  return requestWithMetadata<PagePreviewData<T>>(client.request<PagePreviewData<T>>({ query, variables }, {})
+    .then(({ data }) => ({ data, query, variables })), primaryForm);
+}
 
 export const getSiteSettings = () =>
   requestWithMetadata(client.queries.siteSettings({ relativePath: 'site.json' }), primaryForm);
 
-export const getSitePage = (slug: string) =>
-  requestWithMetadata(client.queries.sitePage({ relativePath: slug + '.json' }), primaryForm);
-
-export const getProject = (slug: string) =>
-  requestWithMetadata(client.queries.project({ relativePath: slug + '.md' }), primaryForm);
-
-export const getBlogPost = (slug: string) =>
-  requestWithMetadata(client.queries.blog({ relativePath: slug + '.md' }), primaryForm);
-
-export type EditorProjectData = Awaited<ReturnType<typeof getProject>>['data']['project'];
-export type EditorBlogData = Awaited<ReturnType<typeof getBlogPost>>['data']['blog'];
+export type EditorProjectData = TemplateDocuments['project'];
+export type EditorBlogData = TemplateDocuments['blog'];

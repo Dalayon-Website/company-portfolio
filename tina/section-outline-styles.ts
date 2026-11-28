@@ -19,22 +19,75 @@ export const outlineStyles = `
   font-size: .875rem;
 }
 
-.dalayon-outline { border-block-start: 1px solid var(--outline-line); }
-.dalayon-page-settings { padding-block: 3px 6px; }
-.dalayon-page-settings-toggle { inline-size: 100%; }
+.dalayon-outline { display: grid; gap: 8px; }
 
-.dalayon-settings-accordion {
-  inline-size: 100%;
+.dalayon-page-settings, .dalayon-outline-group, .dalayon-settings-accordion {
   min-inline-size: 0;
-  margin-block-end: 8px;
   border: 1px solid var(--outline-line);
   border-radius: 6px;
   background-color: #fff;
 }
+.dalayon-page-settings, .dalayon-settings-accordion { margin-block-end: 8px; }
+.dalayon-settings-accordion { inline-size: 100%; }
 
 .dalayon-settings-accordion-toggle { inline-size: 100%; min-block-size: 36px; padding-inline: 10px; }
-.dalayon-settings-accordion-fields { padding: 8px 10px 0; border-block-start: 1px solid var(--outline-line); }
+.dalayon-settings-accordion-fields { padding: 8px 10px 12px; border-block-start: 1px solid var(--outline-line); }
 .dalayon-settings-accordion-fields > p { margin-block: 0 8px; white-space: normal; color: var(--outline-muted); }
+
+.dalayon-padding-field {
+  width: 100%;
+  margin-block-end: 16px;
+  padding-inline: 8px;
+}
+
+.dalayon-padding-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.25rem auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--outline-muted);
+}
+.dalayon-padding-range input[type="range"] { width: 100%; accent-color: var(--outline-accent); }
+
+:where(div:has(> [data-section-settings-header]), .dalayon-section-settings-fields) {
+  container: dalayon-section-settings / inline-size;
+  --dalayon-setting-columns: minmax(0, 2fr) minmax(0, 3fr);
+  --dalayon-setting-column-gap: 12px;
+}
+
+@container dalayon-section-settings (min-width: 19rem) {
+  /* Tina's compact fields place their widget immediately after the label. */
+  :where(div:has(> [data-section-settings-header]), .dalayon-section-settings-fields > div) > div:has(
+    > label[for] + input:is([type="text"], [type="number"], [type="url"], [type="email"]),
+    > label[for] + div > select,
+    > label[for] + div > div > [role="switch"],
+    > label[for] + div > button > .swatch-inner
+  ), .dalayon-setting-row {
+    display: grid;
+    grid-template-columns: var(--dalayon-setting-columns);
+    align-items: start;
+    gap: 6px var(--dalayon-setting-column-gap);
+
+    & > :first-child {
+      grid-column: 1;
+      margin-block: 0;
+      padding-block-start: 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    & > :not(:first-child) { grid-column: 2; min-inline-size: 0; }
+    & > div:has(> div > [role="switch"]) { justify-self: end; }
+  }
+
+  .dalayon-padding-field {
+    display: grid;
+    grid-template-columns: var(--dalayon-setting-columns);
+    column-gap: var(--dalayon-setting-column-gap);
+  }
+
+  .dalayon-padding-range { grid-column: 2; }
+}
 
 .dalayon-outline button, .dalayon-outline-section-menu button, .dalayon-page-settings-toggle, .dalayon-settings-accordion-toggle {
   border-radius: 5px;
@@ -49,14 +102,12 @@ export const outlineStyles = `
 
 .dalayon-outline button:disabled, .dalayon-outline-section-menu button:disabled { opacity: .5; }
 
-.dalayon-outline-group + .dalayon-outline-group { border-block-start: 1px solid var(--outline-line); }
-
 .dalayon-outline-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding-block: 6px;
+  padding: 5px 6px;
 }
 
 .dalayon-outline-toggle {
@@ -68,6 +119,7 @@ export const outlineStyles = `
   text-align: start;
 }
 
+.dalayon-page-settings-toggle { inline-size: 100%; min-block-size: 42px; padding-inline: 12px; }
 .dalayon-outline-heading .dalayon-outline-toggle { flex: 1; flex-wrap: wrap; }
 .dalayon-outline small { color: var(--outline-muted); font-size: .75rem; }
 .dalayon-outline-chevron { flex: none; transition: transform var(--outline-ease); }
@@ -95,8 +147,8 @@ export const outlineStyles = `
 .dalayon-outline-disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .dalayon-outline-disclosure > div { min-block-size: 0; overflow: hidden; }
 .dalayon-outline-body {
-  padding-block-end: 10px;
-  padding-inline: 14px 2px;
+  padding: 8px 10px 12px;
+  border-block-start: 1px solid var(--outline-line);
 }
 .dalayon-outline-empty { margin: 0 0 5px 6px; color: var(--outline-muted); font-size: .75rem; }
 .dalayon-outline-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }

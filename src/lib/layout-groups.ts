@@ -1,6 +1,7 @@
 import header from '../content/header/header.json';
 import footer from '../content/footer/footer.json';
 import type { SectionType } from './page-sections';
+import type { RichCopy } from './rich-copy';
 import type { SectionLayout } from './section-layout';
 import type { SiteLinkInput } from './site-links';
 
@@ -11,11 +12,11 @@ export type HeaderRowColors = {
   customText?: string | null;
 };
 
-export type AnnouncementMessage = Pick<SiteLinkInput, 'href' | 'hidden'> & { text?: string | null };
+export type AnnouncementMessage = Pick<SiteLinkInput, 'href' | 'hidden'> & { text?: RichCopy };
 
 export type FooterBlock = SectionType & {
-  heading?: string | null;
-  text?: string | null;
+  heading?: RichCopy;
+  text?: RichCopy;
   hideLogo?: boolean | null;
   links?: ReadonlyArray<SiteLinkInput | null> | null;
   email?: string | null;
@@ -24,8 +25,8 @@ export type FooterBlock = SectionType & {
 };
 
 export type LayoutSection = SectionType & {
-  heading?: string | null;
-  text?: string | null;
+  heading?: RichCopy;
+  text?: RichCopy;
   links?: ReadonlyArray<SiteLinkInput | null> | null;
   socialLinks?: ReadonlyArray<SiteLinkInput | null> | null;
   messages?: ReadonlyArray<AnnouncementMessage | null> | null;

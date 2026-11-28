@@ -1,9 +1,10 @@
 import { isInternalSiteLink } from './site-links';
+import type { RichCopy } from './rich-copy';
 
 export type SectionPhotoData = {
   image?: string | null;
   alt?: string | null;
-  caption?: string | null;
+  caption?: RichCopy;
   hidden?: boolean | null;
 };
 

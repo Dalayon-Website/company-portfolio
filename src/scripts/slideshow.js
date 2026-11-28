@@ -1,238 +1,230 @@
+import EmblaCarousel from 'embla-carousel';
+
+function suppressEditorDragClicks(viewport, signal) {
+  let start;
+  let moved = false;
+  viewport.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    moved = false;
+  }, { signal });
+  const followPointer = (event) => {
+    if (event.pointerId !== start?.id) return;
+    const horizontal = Math.abs(event.clientX - start.x);
+    const vertical = Math.abs(event.clientY - start.y);
+    moved ||= horizontal > 10 && horizontal > vertical;
+    if (event.type !== 'pointermove') start = undefined;
+  };
+  const capture = { capture: true, signal };
+  window.addEventListener('pointermove', followPointer, capture);
+  window.addEventListener('pointerup', followPointer, capture);
+  window.addEventListener('pointercancel', followPointer, capture);
+  // Tina's Inspector handles clicks on the document before Embla can cancel them on the viewport.
+  window.addEventListener('click', (event) => {
+    if (!moved || event.detail === 0 || !viewport.contains(event.target)) return;
+    moved = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, capture);
+}
+
 class SiteSlideshow extends HTMLElement {
   #controller;
-  #timer;
 
   connectedCallback() {
-    const track = this.querySelector('.slideshow__slides');
+    const viewport = this.querySelector('[data-slideshow-viewport]');
     const slides = [...this.querySelectorAll('[data-slideshow-slide]')];
-    const controls = this.querySelector('[data-slideshow-controls]');
-    if (!track || slides.length < 2) return;
+    if (!viewport || slides.length < 2) return;
 
     this.#controller = new AbortController();
     const { signal } = this.#controller;
+    const controls = this.querySelector('[data-slideshow-controls]');
     const previous = controls?.querySelector('[data-slideshow-prev]');
     const next = controls?.querySelector('[data-slideshow-next]');
     const dots = [...(controls?.querySelectorAll('[data-slideshow-go]') ?? [])];
-    const buttons = controls?.querySelectorAll('button') ?? [];
-    const delay = Number(this.dataset.delay) || 0;
+    const counter = controls?.querySelector('[data-slideshow-counter]');
+    const rotation = controls?.querySelector('[data-slideshow-rotation]');
+    const status = this.querySelector('[data-slideshow-status]');
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const delay = Number(this.dataset.delay) || 0;
+    const loop = this.dataset.slideshowLoop !== 'off';
+    const draggable = this.hasAttribute('data-slideshow-draggable');
+    const belowImage = this.classList.contains('slideshow--below');
+    const editorSection = this.dataset.slideshowSection;
 
-    // When copy is below the image, keep the navigation aligned to the media.
-    const mediaSize = controls && this.classList.contains('slideshow--below')
-      ? new ResizeObserver(([{ contentRect }]) => {
-        controls.style.setProperty('--slideshow-control-height', contentRect.height + 'px');
-      })
-      : null;
-    if (mediaSize) signal.addEventListener('abort', () => mediaSize.disconnect(), { once: true });
+    const editorSlide = () => {
+      const root = document.documentElement;
+      if (editorSection === undefined || root.hasAttribute('data-dalayon-inspector-off')) return -1;
+      const selection = root.dataset.slideshowSelection;
+      return slides.findIndex((slide) => selection === editorSection + '.' + slide.dataset.slideshowSlide);
+    };
 
-    let index = 0;
-    let pinned = false;
-    let stopped = false;
-    let keyboardFocus = Boolean(this.querySelector(':focus-visible'));
+    const startIndex = editorSlide();
+    let pinned = startIndex !== -1;
+    let paused = Boolean(this.querySelector(':focus-visible'));
     let hovering = this.matches(':hover') && matchMedia('(any-hover: hover)').matches;
-    let drag;
+    let dragging = false;
+    let timer;
+    let activeSlide;
+    let activeImage;
 
-    const wrap = nextIndex => (nextIndex + slides.length) % slides.length;
-    const show = (nextIndex, direction = 0, animate = true) => {
-      const oldIndex = index;
-      index = wrap(nextIndex);
-      track.toggleAttribute('data-skip-entry', !animate);
-      track.style.setProperty('--slide-enter-offset', (direction * 2) + 'rem');
-      if (oldIndex !== index) {
-        slides[oldIndex].hidden = true;
-        dots[oldIndex]?.removeAttribute('aria-current');
+    this.setAttribute('data-enhanced', '');
+    const embla = EmblaCarousel(viewport, {
+      loop,
+      startIndex: Math.max(0, startIndex),
+      watchDrag: draggable && (() => !pinned),
+      watchFocus: false,
+      breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } },
+    });
+
+    const updateHeight = () => {
+      if (!activeSlide) return;
+      viewport.style.setProperty('--slideshow-active-height', activeSlide.getBoundingClientRect().height + 'px');
+      if (activeImage) controls.style.setProperty('--slideshow-control-height', activeImage.getBoundingClientRect().height + 'px');
+      else controls?.style.removeProperty('--slideshow-control-height');
+    };
+    const resize = new ResizeObserver(updateHeight);
+
+    const syncPlayback = () => {
+      clearTimeout(timer);
+      const playing = delay > 0 && !paused && !motion.matches && embla.canScrollNext();
+      const running = playing && !pinned && !hovering && !dragging && !document.hidden;
+      status?.setAttribute('aria-live', running ? 'off' : 'polite');
+      if (rotation) {
+        rotation.disabled = pinned || motion.matches;
+        rotation.textContent = playing ? 'Pause' : 'Play';
+        rotation.setAttribute('aria-label', playing ? 'Pause slideshow' : 'Play slideshow');
       }
-      slides[index].hidden = false;
-      dots[index]?.setAttribute('aria-current', 'true');
-      if (mediaSize) {
-        mediaSize.disconnect();
-        const image = slides[index].querySelector('.slideshow__image');
-        if (image) mediaSize.observe(image);
-        else controls.style.removeProperty('--slideshow-control-height');
+      if (running) timer = setTimeout(() => embla.scrollNext(), delay);
+    };
+
+    const updateSelection = () => {
+      const index = embla.selectedScrollSnap();
+      slides.forEach((slide, position) => {
+        const current = position === index;
+        slide.inert = !current;
+        if (current) {
+          slide.removeAttribute('aria-hidden');
+          dots[position]?.setAttribute('aria-current', 'true');
+        } else {
+          slide.setAttribute('aria-hidden', 'true');
+          dots[position]?.removeAttribute('aria-current');
+        }
+      });
+      if (previous) previous.disabled = pinned || !embla.canScrollPrev();
+      if (next) next.disabled = pinned || !embla.canScrollNext();
+      dots.forEach((dot) => { dot.disabled = pinned; });
+      if (counter) counter.textContent = (index + 1) + ' / ' + slides.length;
+
+      activeSlide = slides[index];
+      activeImage = controls && belowImage ? activeSlide.querySelector('.slideshow__image') : null;
+      resize.disconnect();
+      resize.observe(activeSlide, { box: 'border-box' });
+      if (activeImage) resize.observe(activeImage, { box: 'border-box' });
+      updateHeight();
+      syncPlayback();
+      if (status) status.textContent = 'Slide ' + (index + 1) + ' of ' + slides.length;
+    };
+
+    const loadVisibleImages = () => {
+      for (const index of embla.slidesInView()) {
+        const image = slides[index].querySelector('img[loading="lazy"]');
+        if (image) image.loading = 'eager';
       }
     };
-    const sync = () => {
-      clearTimeout(this.#timer);
-      const running = delay > 0 && !motion.matches && !stopped && !keyboardFocus &&
-        !pinned && !hovering && !drag && !document.hidden;
-      track.setAttribute('aria-live', running ? 'off' : 'polite');
-      if (running) this.#timer = setTimeout(() => { show(index + 1, 1); sync(); }, delay);
+    const releaseDrag = () => {
+      dragging = false;
+      this.removeAttribute('data-dragging');
     };
-    const go = (nextIndex, direction) => {
-      if (pinned) return;
-      clearDrag();
-      show(nextIndex, direction);
-      sync();
+    const reinitialize = () => {
+      releaseDrag();
+      updateSelection();
+      loadVisibleImages();
     };
     const selectInEditor = () => {
-      const section = this.dataset.slideshowSection;
-      const root = document.documentElement;
-      const selection = root.hasAttribute('data-dalayon-inspector-off') ? undefined : root.dataset.slideshowSelection;
-      const selected = slides.findIndex((slide) => selection === section + '.' + slide.dataset.slideshowSlide);
-      pinned = selected !== -1;
-      if (pinned) {
-        clearDrag();
-        show(selected);
-      }
-      for (const button of buttons) button.disabled = pinned;
-      sync();
+      const index = editorSlide();
+      pinned = index !== -1;
+      if (pinned) embla.reInit({ startIndex: index });
+      else updateSelection();
     };
 
-    previous?.addEventListener('click', () => go(index - 1, -1), { signal });
-    next?.addEventListener('click', () => go(index + 1, 1), { signal });
-    dots.forEach((dot, i) => dot.addEventListener('click', () => go(i, Math.sign(i - index)), { signal }));
+    previous?.addEventListener('click', () => embla.scrollPrev(), { signal });
+    next?.addEventListener('click', () => embla.scrollNext(), { signal });
+    dots.forEach((dot, index) => dot.addEventListener('click', () => embla.scrollTo(index), { signal }));
+    rotation?.addEventListener('click', () => {
+      const atEnd = !embla.canScrollNext();
+      paused = !paused && !atEnd;
+      if (atEnd) embla.scrollTo(0, true);
+      syncPlayback();
+    }, { signal });
+
     this.addEventListener('pointerenter', (event) => {
-      if (event.pointerType !== 'touch') { hovering = true; sync(); }
+      if (event.pointerType !== 'touch') { hovering = true; syncPlayback(); }
     }, { signal });
     this.addEventListener('pointerleave', (event) => {
-      if (event.pointerType !== 'touch') { hovering = false; sync(); }
+      if (event.pointerType !== 'touch') { hovering = false; syncPlayback(); }
     }, { signal });
     this.addEventListener('focusin', (event) => {
-      keyboardFocus = event.target.matches(':focus-visible');
-      sync();
-    }, { signal });
-    this.addEventListener('focusout', (event) => {
-      if (!this.contains(event.relatedTarget)) {
-        keyboardFocus = false;
-        sync();
+      if (event.target.matches(':focus-visible') && !this.contains(event.relatedTarget)) {
+        paused = true;
+        syncPlayback();
       }
     }, { signal });
     this.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && delay) {
-        stopped = true;
-        sync();
+        paused = true;
+        syncPlayback();
       }
       if (pinned || event.altKey || event.ctrlKey || event.metaKey ||
-        (event.target !== track && !controls?.contains(event.target))) return;
-      const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-      if (!direction) return;
-      event.preventDefault();
-      go(index + direction, direction);
+        (event.target !== viewport && !controls?.contains(event.target))) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        paused = true;
+        syncPlayback();
+        if (event.key === 'ArrowLeft') embla.scrollPrev();
+        else embla.scrollNext();
+      }
     }, { signal });
 
-    const hideNeighbor = (gesture) => {
-      if (!gesture.neighbor) return;
-      gesture.neighbor.removeAttribute('data-drag-neighbor');
-      gesture.neighbor.inert = false;
-    };
-    const clearDrag = () => {
-      if (!drag) return;
-      const gesture = drag;
-      drag = undefined;
-      gesture.animation?.cancel();
-      hideNeighbor(gesture);
-      if (gesture.moving) track.setAttribute('data-skip-entry', '');
-      track.removeAttribute('data-dragging');
-      track.style.removeProperty('--slide-drag-offset');
-    };
-    const revealNeighbor = (x) => {
-      const direction = x < 0 ? 1 : -1;
-      if (drag.direction !== direction) {
-        hideNeighbor(drag);
-        drag.direction = direction;
-        drag.neighbor = slides[wrap(index + direction)];
-        drag.neighbor.inert = true;
-        drag.neighbor.setAttribute('data-drag-neighbor', direction > 0 ? 'next' : 'previous');
-        const image = drag.neighbor.querySelector('img[loading="lazy"]');
-        if (image) image.loading = 'eager';
-      }
-      drag.offset = Math.max(-100, Math.min(100, x / drag.width * 100));
-      track.style.setProperty('--slide-drag-offset', drag.offset + '%');
-    };
-    const settleDrag = (swipe) => {
-      const gesture = drag;
-      gesture.id = undefined;
-      const finish = () => {
-        if (drag !== gesture) return;
-        clearDrag();
-        if (swipe && !pinned) show(index + gesture.direction, gesture.direction, false);
-        sync();
-      };
-      if (!gesture.moving || motion.matches) {
-        finish();
-        return;
-      }
-      const end = swipe ? -100 * gesture.direction : 0;
-      gesture.animation = track.animate(
-        { translate: [gesture.offset + '% 0', end + '% 0'] },
-        { duration: 180, easing: 'ease-out', fill: 'forwards' },
-      );
-      gesture.animation.onfinish = finish;
-    };
-    // A drag must not click the banner or select it in Tina's Inspector.
-    const cancelDraggedClick = (event) => {
-      if (event.detail > 0 && track.contains(event.target)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    track.addEventListener('dragstart', (event) => event.preventDefault(), { signal });
-    track.addEventListener('pointerdown', (event) => {
-      if (pinned || !event.isPrimary || event.button !== 0) return;
-      clearDrag();
-      window.removeEventListener('click', cancelDraggedClick, true);
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, width: track.clientWidth, moving: false };
-      sync();
-    }, { signal });
-    track.addEventListener('pointermove', (event) => {
-      if (drag?.id !== event.pointerId) return;
-      const x = event.clientX - drag.x;
-      const y = event.clientY - drag.y;
-      if (!drag.moving && (Math.abs(x) < 8 || Math.abs(x) <= Math.abs(y) * 1.5)) return;
-      if (!drag.moving) {
-        drag.moving = true;
-        track.setPointerCapture(event.pointerId);
-        track.setAttribute('data-dragging', '');
-        const selection = document.getSelection();
-        if (track.contains(selection?.anchorNode)) selection.removeAllRanges();
-      }
-      revealNeighbor(x);
-    }, { signal });
-    track.addEventListener('pointerup', (event) => {
-      if (drag?.id !== event.pointerId) return;
-      const x = event.clientX - drag.x;
-      const y = event.clientY - drag.y;
-      const swipe = Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.5;
-      if (drag.moving || swipe) {
-        window.addEventListener('click', cancelDraggedClick, { capture: true, once: true, signal });
-        revealNeighbor(x);
-      }
-      settleDrag(swipe && !pinned);
-    }, { signal });
-    const cancelDrag = (event) => {
-      if (drag?.id !== event.pointerId) return;
-      clearDrag();
-      sync();
-    };
-    track.addEventListener('pointercancel', cancelDrag, { signal });
-    track.addEventListener('lostpointercapture', (event) => {
-      // Touch starts with capture on the original target before it transfers to the track.
-      if (event.target === track) cancelDrag(event);
-    }, { signal });
-    track.addEventListener('pointerleave', (event) => {
-      if (!drag?.moving) cancelDrag(event);
-    }, { signal });
-    signal.addEventListener('abort', clearDrag, { once: true });
-    motion.addEventListener('change', sync, { signal });
-    document.addEventListener('visibilitychange', sync, { signal });
-    if (controls) controls.hidden = false;
-    track.tabIndex = 0;
-    track.setAttribute('role', 'group');
-    track.setAttribute('aria-label', 'Slides');
-    track.setAttribute('aria-description', 'Use the left and right arrow keys to change slides.' +
+    embla.on('select', updateSelection).on('reInit', reinitialize).on('slidesInView', loadVisibleImages);
+    embla.on('pointerDown', () => {
+      dragging = true;
+      this.setAttribute('data-dragging', '');
+      syncPlayback();
+    }).on('pointerUp', () => {
+      releaseDrag();
+      syncPlayback();
+    });
+
+    viewport.tabIndex = 0;
+    viewport.setAttribute('role', 'group');
+    viewport.setAttribute('aria-label', 'Slides');
+    viewport.setAttribute('aria-description', 'Use the left and right arrow keys to change slides.' +
       (delay ? ' Press Escape to stop automatic rotation.' : ''));
-    this.setAttribute('data-enhanced', '');
-    slides.slice(1).forEach((slide) => { slide.hidden = true; });
-    show(0);
-    if (this.hasAttribute('data-slideshow-section')) {
+    if (controls) controls.hidden = false;
+    if (editorSection !== undefined) {
       document.addEventListener('dalayon:slideshow-selection', selectInEditor, { signal });
-      selectInEditor();
-    } else sync();
+      if (draggable) suppressEditorDragClicks(viewport, signal);
+    }
+    document.addEventListener('visibilitychange', syncPlayback, { signal });
+    motion.addEventListener('change', syncPlayback, { signal });
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      resize.disconnect();
+      embla.destroy();
+      this.removeAttribute('data-enhanced');
+      releaseDrag();
+      slides.forEach((slide) => {
+        slide.inert = false;
+        slide.removeAttribute('aria-hidden');
+      });
+      if (controls) controls.hidden = true;
+    }, { once: true });
+    updateSelection();
   }
 
   disconnectedCallback() {
     this.#controller?.abort();
-    clearTimeout(this.#timer);
   }
 }
 

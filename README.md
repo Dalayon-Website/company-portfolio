@@ -60,31 +60,39 @@ The main menu groups Homepage under **Main page**, Pages, Case studies, and Blog
 
 ## Edit a page template
 
+Copy fields in Tina have a rich-text toolbar. Use bold and italic in headings, and add subheadings, links, or lists in longer text. Captions and announcements also support inline links.
+
 Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes. Manage collections from Tina’s main menu.
 
-Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Appearance** or **Layout & typography** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
+Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
 
 Open **Pages → Work** to edit the `/work/` index. Its **Project listing** section displays published case studies. Each case study has a **Case study story** section that displays its title, summary, cover, and **Story content**.
 
 ## Adjust an individual section
 
-Open a section under **Sections**. In **Layout & typography**, use **Use global default** where offered to inherit the site-wide setting. An explicit value applies to the selected section. Media uses the available width on small screens. Hero and Call to Action can use either global button style.
+Section and block editors group related fields under headings such as **Content**, **Image**, and **Links**. Lists such as **Slides**, **Images**, and **Footer blocks** appear first. Open a section’s **Padding** panel to set **Top**, **Bottom**, **Mobile top**, and **Mobile bottom**. Mobile follows the desktop value until you choose a mobile preset or **Custom**. Custom padding accepts 0–100 px.
 
-Open **Homepage → Template → Hero** to edit the heading, introduction, and supporting text. Use **Buttons** to set a primary destination and an optional second button. The primary button defaults to Work when its destination is blank. Under **Image**, select a desktop image and an optional mobile crop. **Layout & typography** controls image placement, text alignment, width, and spacing. **Colors** gives this hero its own background and text colors when you set an override.
+Open a section under **Sections**. In **Typography**, use **Use global default** where offered to inherit the site-wide setting. An explicit value applies to the selected section. Media uses the available width on small screens. Hero and Call to Action can use either global button style.
 
-Hero images appear behind the text by default. Use **Layout & typography → Image layout** to choose **Below text** or a split layout. In Banner, set **Minimum height**, **Horizontal position**, and **Vertical position**. With an image selected, use **Colors → Media overlay** for a solid tint or gradient. The first section’s **Full screen** height includes the space used by the header and announcement bar. A Banner with no image displays as a text Hero.
+Open **Homepage → Template → Hero** to edit the heading and text under **Content**. Use **Buttons** to set a primary link and an optional second button. The primary button defaults to Work when its link is blank. Use **Media 1** for the main image and **Mobile media** for an optional mobile image. **Layout** controls media position, alignment, gap, width, and height. Use **Appearance** for background and text colors.
+
+Hero images appear behind the text by default. Use **Layout → Media position** to choose **Below text** or a split layout. For a banner, set **Alignment**, **Position**, and **Height**. With an image selected, use **Appearance → Media overlay** for a solid tint or gradient. The first section’s **Full screen** height includes the space used by the header and announcement bar. A Banner with no image displays as a text Hero.
 
 ## Add a new section type
 
 Use **Add section** in the **Template** group to insert an existing section. For Image and Gallery, choose your images in the media picker and provide alt text for meaningful images. In Call to Action, enter the button label and a site path or HTTPS destination.
 
-Choose **Slideshow** to add slides to the current page. Under **Slides**, add and reorder images, optional mobile images, headings, text, and buttons. Turn on **Make slide clickable** to use the same **Button destination** for the whole banner. Leave **Button label** blank to link the banner without showing a button.
+Choose **Slideshow** to add slides to the current page. Under **Slides**, add and reorder slides, then open a slide to edit its image, text, and button. In **Button**, turn on **Make slide clickable** to apply its **Link** to the whole banner. Leave **Label** blank to link the banner without showing a button. Open **Button colors** to adjust regular and hover colors.
 
-In **Layout**, choose **Slide height → Adapt to image** to use the proportions of each slide’s desktop or mobile image. Choose **Adapt to first slide image** to use the first visible slide with an image as the height reference. Later images fill that same area and can crop if their proportions differ. Top and bottom padding both default to **None**. Content can sit over or below the image.
+Open a slide’s **Typography** settings to change the heading, body text, and button text sizes for that slide. Heading presets scale with the preview width.
 
-In **Playback**, choose arrows, dots, both, or **None**. The arrows sit midway down the image and the dots sit over its bottom edge. Drag or swipe to bring the next or previous slide into view. Release after a short drag to return to the current slide. You can also focus the slideshow and use the left and right arrow keys. Auto-rotation pauses on hover and resumes when the pointer leaves. Press **Escape** while focused on the slideshow to stop auto-rotation. Selecting a slide in Tina’s outline holds it in view while you edit.
+In the slideshow’s section settings, **Width** controls the section width and **Content position** places content **On media** or **Below media**. Under **Media height**, choose **Adapt to image** to use the proportions of each slide’s desktop or mobile image. Choose **Adapt to first slide image** to use the first visible slide with an image as the height reference. Later images fill that same area and can crop if their proportions differ. Under **Padding**, both **Top** and **Bottom** default to **None**. Choose **Custom** to set either edge from 0 to 100 px.
 
-Open a slide with copy over an image to see **Text position** and **Media overlay**. The defaults place copy at the bottom left over the original gradient. Choose **Solid** or **Gradient** for a custom color and opacity, or choose **Off** to remove the tint. Use **Slideshow → Layout → Section width → Edge to edge** to extend the whole slideshow across the page.
+Under **Navigation**, use **Icons** to show chevrons and **Pagination** to choose dots, a counter, or none. Use **Controls placement** to put navigation over the image or below the slide. For chevrons over the image, use **Arrow visibility** to choose when they appear.
+
+**Allow drag and swipe** and **Loop slides** are on by default. Visitors can also focus the slideshow and use the left and right arrow keys. When **Auto-rotate slides** is on, set **Speed** and use **Hide Play/Pause button** if you want the slideshow to keep rotating with the button hidden. Hover pauses rotation temporarily. Visitors can stop playback by pressing **Escape** while focused on the slideshow. Selecting a slide in Tina’s outline holds it in view while you edit.
+
+Open any slide to find **Layout** and **Media overlay**. Set **Alignment** and **Position** in Layout. These settings apply when the slide has content over its image. The defaults place copy at the bottom left over the original gradient. Choose **Solid** or **Gradient** for a custom color and opacity, or choose **Off** to remove the tint. Choose **Width → Full** in the slideshow’s section settings to extend it across the page.
 
 To extend the page Template menu, add a section template in `tina/page-sections.ts`, include its template name and saved fields in `src/content.config.ts`, and render it in `src/components/HomeSections.astro` or a component it uses. Use the same template name in all three places. Restart the local dev command if the editor still shows the previous schema.
 
@@ -96,9 +104,9 @@ Under **Buttons**, open **Primary** or **Secondary** to set background, text, an
 
 Open **Header** or **Footer** from a page preview to edit the group across the site. In **Main header**, arrange **Header links** or add an **Announcement bar** to the group.
 
-Under **Footer → Main footer**, edit **Brand**, **Explore**, and **Contact**, or add another link column or text block. Brand uses the logo or site name from Global Settings. Contact uses its own destination or email, then the default inquiry email. Under **Footer utilities**, edit the copyright notice, policy links, and social links. The copyright notice defaults to the current year and site name. The public footer shows Contact and link blocks once they have usable destinations. Choose a published page or enter a destination for each link. Social links use full HTTPS addresses.
+Under **Footer → Main footer**, edit **Brand**, **Explore**, and **Contact**, or add another Menu or Text block. Brand uses the logo or site name from Global Settings. Contact uses its own link or email, then the default inquiry email. Under **Policies and links**, edit the copyright notice, policy links, and social media links. The copyright notice defaults to the current year and site name. The public footer shows Contact and link blocks once they have usable destinations. Choose a published page or enter a destination for each link. Social links use full HTTPS addresses.
 
-The **Main header** panel groups logo position, menu layout and links, appearance, and color overrides. Upload the logo and set its desktop and mobile heights in **Global Settings → Brand**. Select **Second row** in the Menu panel to access second-row colors and the divider between rows.
+The **Main header** panel groups logo position, menu layout and links, appearance, and color overrides. Upload the logo and set its desktop and mobile heights in **Global Settings → Brand**. Select **Bottom row** in the Menu panel to access bottom-row colors and the divider between rows.
 
 In **Header → Announcement bar**, add and reorder messages and give them optional destinations. Open **Display** and choose **Slider** or **Grid**. With Slider, enable automatic rotation, set the interval, or hide the arrows. Using an arrow restarts the timer when autoplay is on. Hiding the arrows with autoplay off shows every message. Selecting an individual announcement in the editor holds it in view while you edit. Grid shows up to three columns and stacks on small screens.
 
@@ -122,7 +130,7 @@ Open **Blogs** in the main menu and choose **Add File**. Enter a title, summary,
 
 The example blog post is a draft for trying the editor.
 
-Open **Pages → Blog** to edit the index and its **Blog listing** section. Enable **Show in main navigation** there to add Blog to the global header.
+Open **Pages → Blog** to edit the index and its **Blog posts** section. Enable **Show in main navigation** there to add Blog to the global header.
 
 ## Edit SEO metadata
 

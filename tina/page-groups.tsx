@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { FieldsBuilder, useCMS, type AnyField, type Form } from 'tinacms';
+import { FieldsBuilder, Input, Select, useCMS, type AnyField, type FieldRenderProps, type Form } from 'tinacms';
 import { contentPath, footerDocument, headerDocument, templatePreviewPath } from '../src/lib/editor-pages';
 import { getHeroImagePosition } from '../src/lib/page-sections';
+import { normalizeSectionPadding, sectionPaddingMax, sectionPaddingNames } from '../src/lib/section-layout';
 import { sectionImagePath } from '../src/lib/section-media';
-import { useEditorPages } from './editor-pages';
+import { editorTemplateUrl, navigateEditorPage, useEditorPages } from './editor-pages';
+import { sameEditorValue } from './preview-history';
 import { Chevron, Disclosure, outlineItemLabel, SectionOutline, showSectionField, useDisclosureState } from './section-outline';
 import { outlineStyles } from './section-outline-styles';
 import { attachPreviewHover, attachPreviewSelection } from './preview-selection';
@@ -40,7 +42,8 @@ function usePreviewHover(forms: { tinaForm: Form }[]) {
         const url = island?.getAttribute('data-tina-island');
         const group = pageGroupLabels.find((label) => pageGroupIslands[label].some((name) => url?.startsWith('/tina-island/' + name)));
         if (!group) return;
-        const form = currentForms.current.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === group)?.tinaForm;
+        const form = (group === 'Template' ? findTemplateForm(currentForms.current)
+          : currentForms.current.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === group))?.tinaForm;
         if (!form) return;
 
         for (let target: Element | null = element; target && target !== island; target = target.parentElement) {
@@ -88,7 +91,7 @@ export function keepGroupDraft(form: Form) {
     const fields = new Set([...Object.keys(current), ...Object.keys(previous)]);
     form.finalForm.batch(() => {
       for (const field of fields) {
-        if (JSON.stringify(current[field]) !== JSON.stringify(previous[field])) form.change(field, previous[field]);
+        if (!sameEditorValue(current[field], previous[field])) form.change(field, previous[field]);
       }
     });
   }
@@ -109,13 +112,21 @@ function PageControls() {
   const [selected, setSelected] = useState(state.selection);
   const template = findTemplateForm(forms);
   const templateId = template?.tinaForm.id;
-  const activePage = typeof templateId === 'string' ? contentPath(templateId) : undefined;
+  const templateUrl = editorTemplateUrl(window.location.hash);
+  const activePage = typeof templateId === 'string' ? contentPath(templateId) : pages?.find(({ url }) => url === templateUrl)?.path;
+  const hasUnsavedChanges = () => forms.some(({ tinaForm }) => tinaForm.dirty);
   const caseStudies = pages?.filter(({ url }) => url.startsWith('/_cms/work/')) ?? [];
   const blogPosts = pages?.filter(({ url }) => url.startsWith('/_cms/blog/')) ?? [];
   const sitePages = pages?.filter(({ url }) => url === '/_cms/home' || url.startsWith('/_cms/pages/')) ?? [];
   const groups = pageGroupLabels.map((label) => {
-    const form = forms.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === label)?.tinaForm;
-    return { label, form, selectedPath: selected && selected.formId === form?.id && form.id === activeFormId ? selected.path : undefined };
+    const form = (label === 'Template' ? template : forms.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === label))?.tinaForm;
+    return {
+      label, form,
+      selectedPath: selected && selected.formId === form?.id && form.id === activeFormId ? selected.path : undefined,
+      selectFallback: label === 'Template' && !form
+        ? () => navigateEditorPage({ url: templateUrl }, hasUnsavedChanges(), { reloadCurrent: true })
+        : undefined,
+    };
   });
   const publishedPaths = pages && new Set(pages.flatMap(({ publishedUrl }) => publishedUrl ? [publishedUrl] : []));
   const automaticHeaderLinks = sitePages.flatMap(({ name, publishedUrl, showInNavigation }) =>
@@ -141,10 +152,7 @@ function PageControls() {
             onChange={(event) => {
               const page = pages.find(({ path }) => path === event.target.value);
               if (!page || page.path === activePage) return;
-              if (forms.some(({ tinaForm }) => tinaForm.dirty) &&
-                !window.confirm('Leave this preview and discard unsaved changes?')) return;
-              previewState = undefined;
-              window.location.hash = '/~' + page.url;
+              navigateEditorPage(page, hasUnsavedChanges());
             }}
           >
             {!pages.some(({ path }) => path === activePage) && <option value="" disabled>Choose a page</option>}
@@ -168,7 +176,7 @@ function PageControls() {
         <PageSettings key={templateId} form={template.tinaForm} active={activeFormId === templateId} disclosures={disclosures}
           activeFieldName={template.activeFieldName} openTemplate={() => select(template.tinaForm, pageSettingsPath)} />
       )}
-      <SectionOutline groups={groups} activeFormId={activeFormId} publishedPaths={publishedPaths}
+      <SectionOutline key={state.route} groups={groups} activeFormId={activeFormId} publishedPaths={publishedPaths}
         automaticHeaderLinks={automaticHeaderLinks} disclosures={disclosures} select={select} />
     </div>
   );
@@ -179,7 +187,13 @@ const pageControlsField: AnyField = { name: '_pageControls', component: PageCont
 const settingsHeaderField: AnyField = { name: '_settingsHeader', component: SettingsHeader };
 
 function findTemplateForm<T extends { tinaForm: Form }>(forms: T[]) {
-  return forms.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === 'Template');
+  const { hash } = window.location;
+  if (!hash.startsWith('#/~/')) return forms.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === 'Template');
+  const url = editorTemplateUrl(hash);
+  return forms.find(({ tinaForm }) => {
+    const path = contentPath(String(tinaForm.id));
+    return path && templatePreviewPath(path) === url;
+  });
 }
 
 function isSettingsGroup(field: AnyField): field is AnyField & { fields: AnyField[] } {
@@ -202,13 +216,183 @@ function inlineSettingsFields(fields: AnyField[], settings: InlineSettings) {
   return fields.map((field) => isSettingsGroup(field) ? { ...field, component: SettingsAccordion, settings } : field);
 }
 
+function editorSettingsGroup(panelPath: string, name: string, label: string, leadingFields: AnyField[], defaultOpen = false) {
+  return { name: panelPath + '._' + name, label, type: 'object', component: 'group', fields: [], leadingFields, defaultOpen } satisfies AnyField;
+}
+
+function sectionPaddingFields(fields: AnyField[], sectionPath: string, template: string) {
+  const paddingSource = template === 'footer' || template === 'utilities' ? 'spacing' : 'layout';
+  const source = fields.find((field) => field.name === sectionPath + '.' + paddingSource);
+  if (!source || !isSettingsGroup(source)) return fields;
+
+  const paddingFields = source.fields.filter((field) => sectionPaddingNames.some((name) => field.name === name || field.name === name + 'Pixels'));
+  if (!paddingFields.length) return fields;
+  const controls = paddingFields.map((field) => ({
+    ...field, name: source.name + '.' + field.name,
+    component: field.name.endsWith('Pixels') ? PaddingRange : field.component,
+  }));
+  const padding = { ...editorSettingsGroup(sectionPath, 'padding', 'Padding', controls, template === 'slideshow'), paddingSource };
+  const remaining = source.fields.filter((field) => !paddingFields.includes(field));
+  return fields.flatMap((field) => field !== source ? [field] : [...(remaining.length ? [{ ...field, fields: remaining }] : []), padding]);
+}
+
+function slideshowSettingsFields(fields: AnyField[], sectionPath: string) {
+  const layout = fields.find((field) => field.name === sectionPath + '.layout');
+  const navigation = fields.find((field) => field.name === sectionPath + '.playback');
+  const padding = fields.find((field) => field.name === sectionPath + '._padding');
+  if (!layout || !navigation || !isSettingsGroup(layout) || !isSettingsGroup(navigation)) return fields;
+
+  return [
+    ...layout.fields.map((field) => ({ ...field, name: layout.name + '.' + field.name })),
+    { ...navigation, defaultOpen: true, fields: navigation.fields.map((field) => field.name === 'navigation'
+      ? { ...field, component: SlideshowNavigation } : field) },
+    ...(padding ? [padding] : []),
+    ...fields.filter((field) => field !== layout && field !== navigation && field !== padding),
+  ];
+}
+
+function orderSettings(fields: AnyField[], order: string[]) {
+  const rank = (field: AnyField) => {
+    const index = order.indexOf(field.name.slice(field.name.lastIndexOf('.') + 1));
+    return index === -1 ? order.length : index;
+  };
+  return [...fields].sort((a, b) => rank(a) - rank(b));
+}
+
+function splitSettingsGroup(fields: AnyField[], panelPath: string, source: string, name: string, label: string, names: string[]) {
+  return fields.flatMap((field) => {
+    if (field.name !== panelPath + '.' + source || !isSettingsGroup(field)) return [field];
+    const moved = field.fields.filter((child) => names.includes(child.name));
+    if (!moved.length) return [field];
+    const remaining = field.fields.filter((child) => !moved.includes(child));
+    const group = editorSettingsGroup(panelPath, name, label, moved.map((child) => ({ ...child, name: field.name + '.' + child.name })));
+    return [...(remaining.length ? [{ ...field, fields: remaining }] : []), group];
+  });
+}
+
+function appearanceSettings(fields: AnyField[], panelPath: string, announcement: boolean) {
+  const names = announcement ? ['layout', 'colors'] : ['layout', 'spacing', 'colors'];
+  const groups = fields.filter((field) => names.some((name) => field.name === panelPath + '.' + name)).filter(isSettingsGroup);
+  if (!groups.length) return fields;
+  const all = groups.flatMap((group) => group.fields.map((field) => ({ ...field, name: group.name + '.' + field.name })));
+  const layout = announcement ? [] : all.filter((field) => /\.(sectionWidth|contentGap)$/.test(field.name));
+  const appearance = orderSettings(all.filter((field) => !layout.includes(field)),
+    ['headerWidth', 'background', 'customBackground', 'divider', 'dividerStyle', 'text', 'customText', 'columns']);
+  return [...fields.filter((field) => !groups.some((group) => group === field)), ...orderSettings(layout, ['sectionWidth', 'contentGap']),
+    editorSettingsGroup(panelPath, 'appearance', 'Appearance', appearance)];
+}
+
+const sectionSettingsOrder: Record<string, string[]> = {
+  hero: ['media', '_mobileMedia', '_content', 'buttons', 'layout', '_typography', 'colors', '_padding'],
+  slide: ['_image', '_content', '_button', '_buttonColors', 'position', 'typography', 'colors', 'overlay'],
+  header: ['logo', 'menu', 'layout', '_typography', 'colors', '_padding'],
+  announcement: ['rotation', '_appearance', '_typography', '_padding'],
+  footer: ['_content', '_links', 'sectionWidth', 'contentGap', '_appearance', '_typography', '_padding'],
+};
+const defaultSettingsOrder = ['_image', '_content', '_button', '_links', 'layout', '_typography', 'colors', '_padding'];
+
+function organizeEditorFields(fields: AnyField[], panelPath: string, template?: string) {
+  fields = splitSettingsGroup(fields, panelPath, 'layout', 'typography', 'Typography', ['headingSize', 'textSize', 'buttonTextSize']);
+  if (template === 'hero') {
+    fields = splitSettingsGroup(fields, panelPath, 'media', 'mobileMedia', 'Mobile media', ['mobileImage']);
+  }
+  if (template === 'slide') {
+    fields = splitSettingsGroup(fields, panelPath, 'colors', 'buttonColors', 'Button colors',
+      ['buttonBackground', 'buttonText', 'buttonBorder', 'buttonHoverBackground', 'buttonHoverText', 'buttonHoverBorder']);
+  }
+  if (template === 'announcement' || template === 'footer' || template === 'utilities') {
+    fields = appearanceSettings(fields, panelPath, template === 'announcement');
+  }
+  fields = fields.map((field) => field.name === panelPath + '.layout' && isSettingsGroup(field)
+    ? { ...field, fields: orderSettings(field.fields,
+      ['imagePosition', 'alignment', 'horizontalPosition', 'verticalPosition', 'mediaWidth', 'contentGap', 'sectionWidth', 'minimumHeight']) } : field);
+
+  const priorityLists = ['slides', 'messages', 'photos', 'blocks'];
+  const groups = [
+    { name: 'image', label: 'Image', fields: ['image', 'mobileImage', 'alt', 'caption'], open: true },
+    { name: 'content', label: 'Content', fields: ['heading', 'eyebrow', 'body', 'text', 'supportingText', 'hideLogo'], open: true },
+    { name: 'button', label: 'Button', fields: ['buttonLabel', 'buttonHref', 'href', 'linkSlide', 'buttonStyle'], open: false },
+    { name: 'links', label: 'Links', fields: ['label', 'href', 'email', 'links', 'socialLinks'], open: true },
+  ];
+  const editing = (field: AnyField, names: string[]) => field.component !== 'hidden' &&
+    (field.name === 'body' && names.includes('body') || names.some((name) => field.name === panelPath + '.' + name));
+  const lists = fields.filter((field) => field.list && (editing(field, priorityLists) || field.label === 'Menu'));
+  let remaining = fields.filter((field) => !lists.includes(field));
+  const hasButton = remaining.some((field) => editing(field, ['buttonLabel']));
+  const grouped = groups.flatMap(({ name, label, fields: names, open }) => {
+    if (name === 'button' && !hasButton) return [];
+    const controls = remaining.filter((field) => editing(field, names));
+    remaining = remaining.filter((field) => !controls.includes(field));
+    return controls.length ? [editorSettingsGroup(panelPath, name, label, orderSettings(controls, names), open)] : [];
+  });
+  const visibility = remaining.find((field) => field.name === panelPath + '.hidden');
+  const settings = [...grouped, ...remaining.filter((field) => field !== visibility)];
+  const order = sectionSettingsOrder[template === 'utilities' ? 'footer' : template ?? ''] ?? defaultSettingsOrder;
+  return [...lists, ...(template === 'slideshow' ? settings : orderSettings(settings, order)), ...(visibility ? [visibility] : [])];
+}
+
+function PaddingRange({ field, input }: FieldRenderProps<number, HTMLInputElement> & { field: AnyField }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const label = typeof field.label === 'string' ? field.label : 'Padding';
+  const pixels = normalizeSectionPadding(input.value);
+  const bounds = { min: 0, max: sectionPaddingMax, step: 1 };
+
+  return (
+    <div className="dalayon-padding-field">
+      <div className="dalayon-padding-range">
+        <input type="range" {...bounds} name={input.name + '.range'} value={pixels}
+          aria-label={label} aria-valuetext={pixels + ' pixels'} onFocus={input.onFocus} onBlur={input.onBlur}
+          onChange={(event) => input.onChange(event.currentTarget.valueAsNumber)} />
+        <Input type="number" {...bounds} name={input.name} value={draft ?? pixels} aria-label={label + ' in pixels'}
+          onFocus={input.onFocus} onBlur={(event) => { setDraft(null); input.onBlur(event); }}
+          onChange={(event) => {
+            const { value, valueAsNumber } = event.currentTarget;
+            setDraft(value);
+            if (Number.isFinite(valueAsNumber)) input.onChange(normalizeSectionPadding(valueAsNumber));
+          }} />
+        <span aria-hidden="true">px</span>
+      </div>
+    </div>
+  );
+}
+
+const slideshowNavigationValues = {
+  arrows: { none: 'arrows', dots: 'both', counter: 'arrows-counter' },
+  none: { none: 'none', dots: 'dots', counter: 'counter' },
+} as const;
+
+function SlideshowNavigation({ input }: FieldRenderProps<string, HTMLSelectElement>) {
+  const value = input.value || 'both';
+  const icons = ['arrows', 'both', 'arrows-counter'].includes(value) ? 'arrows' : 'none';
+  const pagination = ['both', 'dots'].includes(value) ? 'dots' : ['arrows-counter', 'counter'].includes(value) ? 'counter' : 'none';
+  const iconsName = input.name + '.icons';
+  const paginationName = input.name + '.pagination';
+
+  return (
+    <div className="w-full px-2 mb-5 grid gap-4">
+      <div className="dalayon-setting-row">
+        <label htmlFor={iconsName} className="block mb-2 text-xs font-semibold text-gray-700">Icons</label>
+        <Select name={iconsName} options={[{ value: 'arrows', label: 'Chevrons' }, { value: 'none', label: 'None' }]}
+          input={{ name: iconsName, value: icons, onFocus: input.onFocus, onBlur: input.onBlur,
+            onChange: (event) => input.onChange(slideshowNavigationValues[event.target.value === 'arrows' ? 'arrows' : 'none'][pagination]) }} />
+      </div>
+      <div className="dalayon-setting-row">
+        <label htmlFor={paginationName} className="block mb-2 text-xs font-semibold text-gray-700">Pagination</label>
+        <Select name={paginationName} options={[{ value: 'none', label: 'None' }, { value: 'dots', label: 'Dots' }, { value: 'counter', label: 'Counter' }]}
+          input={{ name: paginationName, value: pagination, onFocus: input.onFocus, onBlur: input.onBlur,
+            onChange: ({ target: { value } }) => input.onChange(slideshowNavigationValues[icons][value === 'dots' || value === 'counter' ? value : 'none']) }} />
+      </div>
+    </div>
+  );
+}
+
 export function withPageControls(form: Form) {
   const sectionIndex = form.fields.findIndex(({ name }) => name === 'sections');
   if (sectionIndex === -1) return form;
 
   // The custom outline edits this array even when Tina is showing no registered section fields.
   form.finalForm.registerField('sections', () => {}, {}, {
-    isEqual: (previous: unknown, next: unknown) => JSON.stringify(previous) === JSON.stringify(next),
+    isEqual: sameEditorValue,
   });
 
   const bodyField = form.fields.find(({ name, type }) => name === 'body' && type === 'rich-text');
@@ -254,12 +438,15 @@ export function withPageControls(form: Form) {
       }
       if (section && sectionRoot && panelPath === sectionRoot) {
         fields = fields.filter(({ name }) => showSectionField(section, name.slice(sectionRoot.length + 1)));
+        fields = sectionPaddingFields(fields, sectionRoot, section._template);
+        if (section._template === 'slideshow') fields = slideshowSettingsFields(fields, sectionRoot);
       }
       const slide = blockRoot?.match(/^sections\.(\d+)\.(messages|slides)\.(\d+)$/);
       const carousel = slide?.[2] === 'messages' && section?._template === 'announcement' ? 'announcement'
         : slide?.[2] === 'slides' && section?._template === 'slideshow' ? 'slideshow' : undefined;
       const slideSelection = carousel && slide ? slide[1] + '.' + slide[3] : undefined;
-      if (panelPath) fields = inlineSettingsFields(fields, {
+      const template = panelPath === sectionRoot ? section?._template : carousel === 'slideshow' ? 'slide' : undefined;
+      if (panelPath) fields = inlineSettingsFields(organizeEditorFields(fields, panelPath, template), {
         panelPath, activePath, headerIndex: headerPath && sectionPath ? Number(sectionPath[1]) : undefined,
         hero: heroPath === panelPath,
         slideIndex: carousel === 'slideshow' && slide ? Number(slide[3]) : undefined,
@@ -274,7 +461,7 @@ export function withPageControls(form: Form) {
 
 function SettingsAccordion({ tinaForm, field }: {
   tinaForm: Form;
-  field: AnyField & { settings: InlineSettings; leadingFields?: AnyField[] };
+  field: AnyField & { settings: InlineSettings; leadingFields?: AnyField[]; defaultOpen?: boolean; paddingSource?: 'layout' | 'spacing' };
 }) {
   const cms = useCMS();
   const id = useId();
@@ -285,22 +472,27 @@ function SettingsAccordion({ tinaForm, field }: {
   const watchSecondRow = headerIndex !== undefined && secondRowField !== undefined;
   const watchDisplay = field.name === panelPath + '.rotation';
   const watchPlayback = field.name === panelPath + '.playback';
+  const { paddingSource } = field;
   const relativeName = field.name.slice(panelPath.length + 1);
   const heroAccordion = settings.hero ? relativeName : '';
   const watchHero = ['layout', 'media', 'colors', 'colors.overlay'].includes(heroAccordion);
-  const slideAccordion = slideIndex !== undefined ? relativeName : '';
-  const watchSlide = slideIndex !== undefined && (slideAccordion === 'position' || slideAccordion === 'overlay');
+  const slideOverlay = slideIndex !== undefined && relativeName === 'overlay';
   const sectionIndex = Number(panelPath.split('.')[1]);
   const { disclosures } = getPreviewState(window.location.hash);
   const targeted = isWithin(activePath, field.name) || field.leadingFields?.some(({ name }) => isWithin(activePath, name)) === true;
-  const [open, setOpen] = useDisclosureState(disclosures, 'settings:' + tinaForm.id + ':' + field.name, targeted);
-  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || watchHero || watchSlide
+  const [open, setOpen] = useDisclosureState(disclosures, 'settings:' + tinaForm.id + ':' + field.name, targeted || field.defaultOpen === true);
+  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || slideOverlay
     ? tinaForm.subscribe(refresh, { values: true })
-    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, watchHero, watchSlide, tinaForm]);
+    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, slideOverlay, tinaForm]);
   const selection = useSyncExternalStore(subscribe, () => {
     const section = tinaForm.values?.sections?.[sectionIndex];
     if (watchDisplay) return section?.rotation?.display;
-    if (watchPlayback) return section?.playback?.autoRotate;
+    if (watchPlayback) {
+      const playback = section?.playback;
+      return [playback?.autoRotate ? 'on' : 'off', playback?.navigation || 'both', playback?.controlsPosition || 'overlay',
+        playback?.hidePlayPause ? 'hidden' : 'shown'].join(':');
+    }
+    if (paddingSource) return sectionPaddingNames.filter((name) => section?.[paddingSource]?.[name] === 'custom').join(' ');
     if (watchSecondRow) return tinaForm.values?.sections?.[headerIndex]?.menu?.row;
     if (heroAccordion === 'layout' || heroAccordion === 'media') return getHeroImagePosition(section?.layout?.imagePosition);
     if (heroAccordion === 'colors') {
@@ -308,13 +500,7 @@ function SettingsAccordion({ tinaForm, field }: {
         Boolean(sectionImagePath(section?.media?.image) || sectionImagePath(section?.media?.mobileImage));
     }
     if (heroAccordion === 'colors.overlay') return section?.colors?.overlay?.mode ?? 'off';
-    if (watchSlide) {
-      const slide = section?.slides?.[slideIndex];
-      const media = sectionImagePath(slide?.image) || sectionImagePath(slide?.mobileImage);
-      const copy = slide?.heading?.trim() || slide?.text?.trim() || (slide?.buttonLabel?.trim() && slide?.href?.trim());
-      if (section?.layout?.contentPosition === 'below' || !media || !copy) return false;
-      return slideAccordion === 'overlay' ? slide?.overlay?.mode ?? 'default' : true;
-    }
+    if (slideOverlay) return section?.slides?.[slideIndex]?.overlay?.mode ?? 'default';
     return undefined;
   });
 
@@ -322,23 +508,29 @@ function SettingsAccordion({ tinaForm, field }: {
     if (targeted) setOpen(true);
   }, [activePath, targeted, setOpen]);
 
-  if (watchSlide && selection === false) return null;
-
+  const [autoRotate, navigation, controlsPosition, playPause] = watchPlayback ? String(selection).split(':') : [];
+  const customPadding = paddingSource ? String(selection).split(' ') : [];
   const fields = (field.fields ?? []).filter(({ name }) => {
     if (watchSecondRow && name === secondRowField) return selection === 'bottom';
     if (watchDisplay && name === 'columns') return selection === 'grid';
     if (watchDisplay && (name === 'autoRotate' || name === 'interval' || name === 'hideArrows')) return selection !== 'grid';
-    if (watchPlayback && name === 'interval') return selection === true;
+    if (watchPlayback && (name === 'interval' || name === 'hidePlayPause')) return autoRotate === 'on';
+    if (watchPlayback && name === 'controlsPosition') return navigation !== 'none' || (autoRotate === 'on' && playPause === 'shown');
+    if (watchPlayback && name === 'arrowVisibility') {
+      return controlsPosition !== 'below' && ['both', 'arrows', 'arrows-counter'].includes(navigation);
+    }
     if (heroAccordion === 'layout' && ['minimumHeight', 'horizontalPosition', 'verticalPosition'].includes(name)) return selection === 'banner';
     if ((heroAccordion === 'layout' && name === 'alignment') || (heroAccordion === 'media' && name === 'ratio')) return selection !== 'banner';
     if (heroAccordion === 'colors' && name === 'overlay') return selection === true;
-    if (heroAccordion === 'colors.overlay' || slideAccordion === 'overlay') {
+    if (heroAccordion === 'colors.overlay' || slideOverlay) {
       if (name === 'direction') return selection === 'gradient';
       if (name === 'color' || name === 'opacity') return selection === 'solid' || selection === 'gradient';
     }
     return true;
   });
-  const children = [...(field.leadingFields ?? []), ...fields.map((nested) => ({ ...nested, name: field.name + '.' + nested.name }))];
+  const leadingFields = (field.leadingFields ?? []).filter(({ name }) => !paddingSource || !name.endsWith('Pixels') ||
+    customPadding.includes(name.slice(name.lastIndexOf('.') + 1, -'Pixels'.length)));
+  const children = [...leadingFields, ...fields.map((nested) => ({ ...nested, name: field.name + '.' + nested.name }))];
 
   return (
     <div className="dalayon-settings-accordion">
@@ -352,7 +544,7 @@ function SettingsAccordion({ tinaForm, field }: {
         <Chevron /> <strong>{field.label}</strong>
       </button>
       <Disclosure id={id} open={open}>
-        <div className="dalayon-settings-accordion-fields">
+        <div className="dalayon-settings-accordion-fields dalayon-section-settings-fields">
           {field.description && <p>{field.description}</p>}
           <FieldsBuilder form={tinaForm} fields={inlineSettingsFields(children, settings)}
             activeFieldName={open ? activePath ?? undefined : undefined} />
@@ -426,7 +618,7 @@ function SettingsHeader({ tinaForm, field }: { tinaForm: Form; field: AnyField }
   }, [carousel, group, panelPath, slideSelection, tinaForm.id]);
 
   return (
-    <div ref={header} className="mb-5 w-full border-b border-gray-200 pb-3">
+    <div ref={header} data-section-settings-header={panelPath ? '' : undefined} className="mb-5 w-full border-b border-gray-200 pb-3">
       <style>{outlineStyles}</style>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <button type="button" className="rounded px-2 py-1 text-blue-700 hover:bg-gray-100"
@@ -470,7 +662,9 @@ function PageSettings({ form, active, activeFieldName, openTemplate, disclosures
       </button>
       <Disclosure id={id} open={expanded}>
         {active && (
-          <FieldsBuilder form={form} fields={fields} activeFieldName={expanded ? activeFieldName ?? undefined : undefined} />
+          <div className="dalayon-settings-accordion-fields">
+            <FieldsBuilder form={form} fields={fields} activeFieldName={expanded ? activeFieldName ?? undefined : undefined} />
+          </div>
         )}
       </Disclosure>
     </section>

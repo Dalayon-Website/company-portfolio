@@ -3,7 +3,6 @@ import '../styles/site-fonts.css';
 import '../styles/site.css';
 import announcementScript from '../scripts/announcement-rotation.js?url&no-inline';
 import heroScreenHeightScript from '../scripts/hero-screen-height.js?url&no-inline';
-import slideshowScript from '../scripts/slideshow.js?url&no-inline';
 import SiteChrome from '../components/SiteChrome.astro';
 import { sectionImagePath } from '../lib/section-media';
 import { getPageMetadata, type SeoPage } from '../lib/seo';
@@ -27,7 +26,7 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-editor-preview={preview ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -44,7 +43,12 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
     {favicon && <link rel="icon" href={favicon} />}
     {preview && <script is:inline type="module" src={announcementScript}></script>}
     {preview && <script is:inline type="module" src={heroScreenHeightScript}></script>}
-    {preview && <script is:inline type="module" src={slideshowScript}></script>}
+    <script>
+      if (document.documentElement.hasAttribute('data-editor-preview') ||
+        document.querySelector('site-slideshow[data-slideshow-multiple]')) {
+        void import('../scripts/slideshow.js');
+      }
+    </script>
   </head>
   <body>
     {showSiteChrome ? <SiteChrome settings={settings} preview={preview}><slot /></SiteChrome> : <slot />}

@@ -1,5 +1,7 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import { copyText } from '../lib/rich-copy';
 import { sectionImagePath, type SectionPhotoData } from '../lib/section-media';
 
 interface Props {
@@ -14,6 +16,6 @@ const src = sectionImagePath(photo.image);
 {src && (
   <figure class="section-photo" data-dalayon-editor-target={block ? tinaField(photo) || undefined : undefined}>
     <img src={src} alt={photo.alt ?? ''} decoding="async" data-tina-field={tinaField(photo, 'image') || undefined} />
-    {photo.caption && <figcaption data-tina-field={tinaField(photo, 'caption') || undefined}>{photo.caption}</figcaption>}
+    {copyText(photo.caption) && <figcaption data-tina-field={tinaField(photo, 'caption') || undefined}><RichCopy value={photo.caption} inline /></figcaption>}
   </figure>
 )}

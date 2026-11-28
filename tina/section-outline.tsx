@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type RefObject } from 'react';
 import { useFormPortal, type AnyField, type Form } from 'tinacms';
+import { copyText as text } from '../src/lib/rich-copy';
 import { getAutomaticHeaderLinks, internalLinkPath, type SiteLink } from '../src/lib/site-links';
 import { outlineStyles } from './section-outline-styles';
 
-type Group = { label: string; form?: Form; selectedPath?: string };
+type Group = { label: string; form?: Form; selectedPath?: string; selectFallback?: () => void };
 type SelectField = (form: Form, path?: string) => void;
 type Item = Record<string, unknown> & { _template?: string };
 type SectionTemplate = { label?: string; fields: AnyField[]; defaultItem?: Item | (() => Item) };
@@ -38,10 +39,6 @@ export function Chevron() {
 
 function items(value: unknown): (Item | null)[] {
   return Array.isArray(value) ? value : [];
-}
-
-function text(value: unknown) {
-  return typeof value === 'string' ? value.trim() : '';
 }
 
 function blockKind(field: string) {
@@ -362,7 +359,7 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
   group: Group; active: boolean; select: SelectField; drag: Drag; publishedPaths?: PublishedPaths;
   automaticHeaderLinks: readonly SiteLink[]; disclosures: Map<string, boolean>;
 }) {
-  const { form, label, selectedPath } = group;
+  const { form, label, selectedPath, selectFallback } = group;
   const [open, setOpen] = useDisclosureState(disclosures, label, label === 'Template' || active);
   useEffect(() => { if (selectedPath) setOpen(true); }, [selectedPath, setOpen]);
   const listId = useId();
@@ -379,19 +376,23 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
     <section className="dalayon-outline-group">
       <div className="dalayon-outline-heading">
         <button type="button" aria-expanded={open} aria-controls={listId} className="dalayon-outline-toggle"
-          onClick={() => setOpen(!open)}
+          onClick={() => selectFallback ? selectFallback() : setOpen(!open)}
         >
           <Chevron />
           <strong>{label}</strong>
           <small>{isGlobal ? 'Global' : 'Current page'}</small>
           {form?.dirty && <span className="sr-only">Unsaved changes</span>}
         </button>
-        <button type="button" className="dalayon-outline-select" disabled={!form} aria-label={'Select ' + label}
+        <button type="button" className="dalayon-outline-select" disabled={!form && !selectFallback} aria-label={'Select ' + label}
           aria-current={active ? 'true' : undefined}
-          onClick={() => { if (form) { select(form, ''); setOpen(true); } }}
+          onClick={() => {
+            if (form) { select(form, ''); setOpen(true); }
+            else selectFallback?.();
+          }}
         >{active ? 'Selected' : 'Select'}</button>
       </div>
       <Disclosure id={listId} open={open}>
+        {!form && selectFallback && <p className="dalayon-outline-empty" role="status">Loading page sections…</p>}
         {form && (
           <div className="dalayon-outline-body">
             {sections.length === 0 && <p className="dalayon-outline-empty">No sections</p>}

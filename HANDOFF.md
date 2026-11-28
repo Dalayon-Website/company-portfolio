@@ -78,6 +78,12 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 
 ## Change log
 
+### 2026-11-28 — Embla slideshow and playback controls
+
+- All Slideshow sections use Embla for drag, swipe, and slide navigation. The public site loads the slider bundle on pages with a multi-slide section. The editor loads it in advance so newly added slides work in preview.
+- **Playback** offers arrows, dots, a slide counter, placement over the image or below the slide, arrow visibility, drag and swipe, looping, and auto-rotation. Existing settings still apply. Auto-rotation adds a Play and Pause control.
+- Chrome checks covered desktop and mobile navigation, first-image height, reduced motion, clicking and dragging linked slides, and Tina’s live settings and slide selection. Astro’s type check and static build passed.
+
 ### 2026-11-28 — Adjacent slide reveal while dragging
 
 - The previous or next slide enters the frame as the pointer moves. A short drag returns to the current slide, and a longer drag completes the transition. The slideshow reuses the existing images and loads the incoming one when the drag reveals it.

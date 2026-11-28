@@ -1,14 +1,16 @@
 import type { Collection, Template, TinaField } from 'tinacms';
+import { copyText } from '../src/lib/rich-copy';
 import { isExternalSiteLink, isInquiryEmail, isInternalSiteLink } from '../src/lib/site-links';
 import { LinkDestination } from './link-destination';
 import { hiddenField, layoutField } from './page-sections';
+import { copyDefault, richCopyField } from './rich-copy';
 import { colorField, paletteOptions } from './site-settings';
 
 function destinationField(externalOnly = false): TinaField {
   return {
     type: 'string',
     name: 'href',
-    label: 'Destination',
+    label: 'Link',
     description: externalOnly ? 'Enter a full HTTPS address.' : 'Choose a published page or enter a site path or HTTPS address.',
     ui: {
       ...(externalOnly ? {} : { component: LinkDestination }),
@@ -58,26 +60,26 @@ function headerChoice(name: string, label: string, choices: Record<string, strin
   };
 }
 
-const headerRowColors: TinaField[] = [
-  ...(['background', 'text'] as const).flatMap((role): TinaField[] => {
-    const label = role === 'background' ? 'Background' : 'Text and links';
+function rowColors(row?: 'Top row' | 'Bottom row'): TinaField[] {
+  return (['background', 'text'] as const).flatMap((role): TinaField[] => {
+    const label = row ? row + ' ' + role : role === 'background' ? 'Background color' : 'Text color';
     return [
-      { type: 'string', name: role, label: label + ' palette color',
+      { type: 'string', name: role, label,
         options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions],
         ui: { format: (value) => value || 'default' } },
-      colorField(role === 'background' ? 'customBackground' : 'customText', 'Custom ' + label.toLowerCase() + ' color'),
+      colorField(role === 'background' ? 'customBackground' : 'customText', 'Custom ' + label.toLowerCase()),
     ];
-  }),
-];
+  });
+}
 
 const announcements: TinaField = {
   type: 'object',
   name: 'messages',
   label: 'Announcements',
   list: true,
-  ui: { itemProps: (item) => ({ label: item?.text?.trim() || 'New announcement' }) },
+  ui: { itemProps: (item) => ({ label: copyText(item?.text) || 'New announcement' }) },
   fields: [
-    { type: 'string', name: 'text', label: 'Message', ui: { component: 'textarea' } },
+    richCopyField('text', 'Text', 'inline'),
     destinationField(),
     hiddenField,
   ],
@@ -101,27 +103,27 @@ export const headerCollection = {
           label: 'Main header',
           fields: [
             { type: 'object', name: 'logo', label: 'Logo', fields: [
-              { ...headerChoice('position', 'Desktop position', positions, 'left'),
+              { ...headerChoice('position', 'Position', positions, 'left'),
                 description: 'Manage the logo image and sizes in Global Settings → Brand.' },
             ] },
             { type: 'object', name: 'menu', label: 'Menu', fields: [
-              headerChoice('position', 'Desktop alignment', positions, 'right'),
-              headerChoice('row', 'Desktop row', { top: 'Top row', bottom: 'Second row' }, 'top'),
+              headerChoice('position', 'Position', positions, 'right'),
+              headerChoice('row', 'Row', { top: 'Top row', bottom: 'Bottom row' }, 'top'),
               headerChoice('mobile', 'Mobile menu', { inline: 'Show links', collapsible: 'Collapsible menu' }, 'inline'),
             ] },
             { ...headerLayout, label: 'Appearance', fields: [
-              headerChoice('headerWidth', 'Width', { contained: 'Contained', full: 'Full width' }, 'contained'),
+              headerChoice('headerWidth', 'Width', { contained: 'Page', full: 'Full' }, 'contained'),
               headerChoice('height', 'Height', { standard: 'Standard', compact: 'Compact' }, 'standard'),
               { type: 'boolean', name: 'sticky', label: 'Sticky header' },
-              headerChoice('border', 'Bottom border', { line: 'Show', none: 'Hide' }, 'line'),
               { type: 'boolean', name: 'rowDivider', label: 'Divider between rows' },
+              headerChoice('border', 'Bottom border', { line: 'Show', none: 'Hide' }, 'line'),
               ...headerLayout.fields,
             ] },
             { type: 'object', name: 'colors', label: 'Colors',
               description: 'Custom colors override palette choices. Clear a custom color to use the palette again.',
               fields: [
-                ...headerRowColors,
-                { type: 'object', name: 'secondRow', label: 'Second row', fields: headerRowColors },
+                ...rowColors('Top row'),
+                { type: 'object', name: 'secondRow', label: 'Bottom row', fields: rowColors('Bottom row') },
               ] },
             linkList('links', 'Header links', 'Drag to reorder. Published pages opted into navigation are added after these links.'),
             hiddenField,
@@ -133,18 +135,18 @@ export const headerCollection = {
           fields: [
             announcements,
             { ...headerLayout, label: 'Appearance', fields: [
-              headerChoice('headerWidth', 'Width', { contained: 'Contained', full: 'Full width' }, 'contained'),
+              headerChoice('headerWidth', 'Section width', { contained: 'Page', full: 'Full' }, 'contained'),
               { type: 'boolean', name: 'divider', label: 'Bottom divider' },
               ...headerLayout.fields,
             ] },
-            { type: 'object', name: 'colors', label: 'Colors', fields: headerRowColors },
-            { type: 'object', name: 'rotation', label: 'Display', fields: [
-              headerChoice('display', 'Display mode', { slider: 'Slider', grid: 'Grid' }, 'slider'),
-              { ...headerChoice('columns', 'Grid columns', { '1': '1 column', '2': '2 columns', '3': '3 columns' }, '3'),
+            { type: 'object', name: 'colors', label: 'Colors', fields: rowColors() },
+            { type: 'object', name: 'rotation', label: 'Navigation', fields: [
+              headerChoice('display', 'Layout', { slider: 'Slider', grid: 'Grid' }, 'slider'),
+              { ...headerChoice('columns', 'Columns', { '1': '1 column', '2': '2 columns', '3': '3 columns' }, '3'),
                 description: 'The grid stacks in one column on small screens.' },
-              { type: 'boolean', name: 'autoRotate', label: 'Automatically rotate announcements',
+              { type: 'boolean', name: 'autoRotate', label: 'Auto-rotate announcements',
                 description: 'Applies when there are two or more visible announcements.' },
-              headerChoice('interval', 'Change announcement every', announcementIntervals, '5'),
+              headerChoice('interval', 'Time to next announcement', announcementIntervals, '5'),
               { type: 'boolean', name: 'hideArrows', label: 'Hide navigation arrows',
                 description: 'With automatic rotation off, all messages are shown when the arrows are hidden.' },
             ] },
@@ -157,8 +159,8 @@ export const headerCollection = {
   ],
 } satisfies Collection;
 
-const footerHeading: TinaField = { type: 'string', name: 'heading', label: 'Heading' };
-const footerText: TinaField = { type: 'string', name: 'text', label: 'Text', ui: { component: 'textarea' } };
+const footerHeading = richCopyField('heading', 'Heading', 'heading');
+const footerText = richCopyField('text', 'Text');
 const footerLinks = (label: string) => linkList('links', label, 'Drag to reorder. Links to draft or missing pages are hidden.');
 const footerEmail: TinaField = {
   type: 'string', name: 'email', label: 'Email address', description: 'Leave blank to use the inquiry email in Global Settings.',
@@ -174,11 +176,11 @@ const mainFooterBlocks: Template[] = [
     name: 'brand', label: 'Brand',
     fields: [{ type: 'boolean', name: 'hideLogo', label: 'Use site name in place of logo' }, footerText, hiddenField],
   },
-  { name: 'menu', label: 'Link column', fields: [footerHeading, footerLinks('Links'), hiddenField] },
+  { name: 'menu', label: 'Menu', fields: [footerLinks('Menu'), footerHeading, hiddenField] },
   { name: 'text', label: 'Text', fields: [footerHeading, footerText, hiddenField] },
   {
     name: 'contact', label: 'Contact',
-    fields: [footerHeading, footerEmail, { type: 'string', name: 'label', label: 'Link label' }, destinationField(), hiddenField],
+    fields: [footerHeading, { type: 'string', name: 'label', label: 'Label' }, destinationField(), footerEmail, hiddenField],
   },
 ];
 
@@ -186,25 +188,25 @@ const utilityFooterBlocks: Template[] = [
   {
     name: 'copyright', label: 'Copyright',
     fields: [{
-      ...footerText, description: 'Leave blank to use the current year and the site name.',
+      ...richCopyField('text', 'Text', 'inline'), description: 'Leave blank to use the current year and the site name.',
     }, hiddenField],
   },
   { name: 'policies', label: 'Policy links', fields: [footerLinks('Links'), hiddenField] },
-  { name: 'social', label: 'Social links', fields: [linkList('links', 'Links', 'Use the full HTTPS address for each profile.', true), hiddenField] },
+  { name: 'social', label: 'Social media links', fields: [linkList('links', 'Links', 'Use the full HTTPS address for each profile.', true), hiddenField] },
 ];
 
 const footerAppearance = [
-  { type: 'object', name: 'colors', label: 'Colors', fields: headerRowColors },
+  { type: 'object', name: 'colors', label: 'Appearance', fields: rowColors() },
   { ...layoutField((name) => ['topSpacing', 'bottomSpacing', 'contentGap'].includes(name)), name: 'spacing', label: 'Spacing' },
   hiddenField,
 ] satisfies TinaField[];
 
 function footerLayout(controls: TinaField[]): TinaField {
-  const widthAndType = layoutField((name) => ['sectionWidth', 'textSize', 'topSpacing', 'bottomSpacing'].includes(name));
+  const widthAndType = layoutField((name) => name === 'sectionWidth' || name === 'textSize');
   return { ...widthAndType, label: 'Layout', fields: [
-    ...widthAndType.fields.map((field) => ['topSpacing', 'bottomSpacing'].includes(field.name)
-      ? { ...field, ui: { component: 'hidden' } }
-      : field),
+    ...widthAndType.fields,
+    { type: 'string', name: 'topSpacing', label: 'Top padding', ui: { component: 'hidden' } },
+    { type: 'string', name: 'bottomSpacing', label: 'Bottom padding', ui: { component: 'hidden' } },
     ...controls,
   ] };
 }
@@ -225,19 +227,19 @@ export const footerCollection = {
         {
           name: 'footer',
           label: 'Main footer',
-          ui: { defaultItem: { blocks: [{ _template: 'brand' }, { _template: 'menu', heading: 'Explore' }, { _template: 'contact' }] } },
+          ui: { defaultItem: { blocks: [{ _template: 'brand' }, { _template: 'menu', heading: copyDefault('Explore') }, { _template: 'contact' }] } },
           fields: [
             { type: 'object', name: 'blocks', label: 'Footer blocks', list: true, templates: mainFooterBlocks },
             footerLayout([headerChoice('columns', 'Desktop columns', { '1': 'One', '2': 'Two', '3': 'Three' }, '3')]),
             ...footerAppearance,
-            { type: 'string', name: 'text', label: 'Footer text', ui: { component: 'textarea' } },
+            richCopyField('text', 'Footer text'),
             footerLinks('Footer links'),
             linkList('socialLinks', 'Social links', 'Use the full https:// address for each profile.', true),
           ],
         },
         {
           name: 'utilities',
-          label: 'Footer utilities',
+          label: 'Policies and links',
           ui: { defaultItem: { blocks: [{ _template: 'copyright' }, { _template: 'policies' }, { _template: 'social' }] } },
           fields: [
             { type: 'object', name: 'blocks', label: 'Utility blocks', list: true, templates: utilityFooterBlocks },
@@ -249,8 +251,8 @@ export const footerCollection = {
           name: 'text',
           label: 'Text',
           fields: [
-            { type: 'string', name: 'heading', label: 'Heading' },
-            { type: 'string', name: 'text', label: 'Text', ui: { component: 'textarea' } },
+            footerHeading,
+            footerText,
             layout(),
             hiddenField,
           ],

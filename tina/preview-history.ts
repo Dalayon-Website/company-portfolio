@@ -39,15 +39,15 @@ function ignoreNodeIds(this: { type?: unknown; children?: unknown }, key: string
   return key === 'id' && typeof this.type === 'string' && Array.isArray(this.children) ? undefined : value;
 }
 
-function sameFieldValue(name: string, before: unknown, after: unknown) {
+export function sameEditorValue(before: unknown, after: unknown) {
   if (before === after) return true;
-  const replacer = name === 'body' ? ignoreNodeIds : undefined;
-  return JSON.stringify(before, replacer) === JSON.stringify(after, replacer);
+  return JSON.stringify(before, ignoreNodeIds) === JSON.stringify(after, ignoreNodeIds);
 }
 
 function textField(name: string, active: unknown) {
   const input = document.activeElement;
-  if (name === 'body' && input?.matches('[contenteditable="true"]')) return input;
+  const editor = input?.closest('[contenteditable="true"]');
+  if (editor && (name === 'body' || name === 'sections' || name === 'summary')) return editor;
   if (typeof active === 'string' && active.split('.')[0] === name && input?.matches(
     'input:not([type]), input[type="text"], input[type="number"], input[type="url"], input[type="email"], textarea',
   )) return input;
@@ -66,7 +66,7 @@ export function trackPreviewEdits(form: Form) {
   for (const name of fields) {
     if (registeredFields.has(name)) continue;
     form.finalForm.registerField(name, () => {}, {}, {
-      isEqual: (before, after) => sameFieldValue(name, before, after),
+      isEqual: sameEditorValue,
     });
   }
 
@@ -87,7 +87,7 @@ export function trackPreviewEdits(form: Form) {
     if (reinitialized && typing?.edit.formId === formId) typing = undefined;
     if (replaying || reinitialized || before === values || route !== window.location.hash) return;
 
-    const changed = fields.filter((name) => !sameFieldValue(name, before[name], values[name]));
+    const changed = fields.filter((name) => !sameEditorValue(before[name], values[name]));
     if (!changed.length) return;
     const edit: Edit = { formId, before: {}, after: {} };
     for (const name of changed) {
@@ -99,7 +99,7 @@ export function trackPreviewEdits(form: Form) {
     if (input && typing?.input === input && undo.at(-1) === typing.edit && typing.edit.formId === formId) {
       typing.edit.after = edit.after;
       const [name] = changed;
-      if (sameFieldValue(name, typing.edit.before[name], typing.edit.after[name])) {
+      if (sameEditorValue(typing.edit.before[name], typing.edit.after[name])) {
         undo.pop();
         typing = undefined;
       }
@@ -157,10 +157,10 @@ export function replayPreviewEdit(direction: Direction) {
     form.finalForm.batch(() => {
       for (const [name, value] of Object.entries(target)) {
         const initialValue = form.initialValues[name];
-        form.change(name, sameFieldValue(name, initialValue, value) ? initialValue : value);
+        form.change(name, sameEditorValue(initialValue, value) ? initialValue : value);
       }
     });
-    if ('body' in target) form.finalForm.reset();
+    if ('body' in target || 'sections' in target || 'summary' in target) form.finalForm.reset();
     stack.pop();
     historyStack(direction === 'undo' ? 'redo' : 'undo').push(edit);
   } finally {

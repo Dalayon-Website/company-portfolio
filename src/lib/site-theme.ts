@@ -41,7 +41,7 @@ export const siteStyleOptions = {
     large: { label: 'Large', css: '1.15' },
   },
   buttonBorder: {
-    '0': { label: 'None', css: '0' },
+    '0': { label: 'None', css: '0px' },
     '1': { label: '1 px', css: '1px' },
     '2': { label: '2 px', css: '2px' },
     '3': { label: '3 px', css: '3px' },

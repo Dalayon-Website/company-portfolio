@@ -25,13 +25,15 @@
     "@fontsource-variable/space-grotesk": "^5.3.0",
     "@fontsource-variable/work-sans": "^5.3.0",
     "@fontsource/poppins": "^5.3.0",
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "embla-carousel": "8.6.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/node": "^11.1.14",
     "@tinacms/astro": "^0.8.0",
     "@tinacms/cli": "^4.0.5",
+    "@tinacms/mdx": "2.4.2",
     "@types/react": "^19.3.3",
     "react": "^19.3.1",
     "sirv": "^3.0.2",

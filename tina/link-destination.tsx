@@ -23,29 +23,31 @@ export function LinkDestination({ field, input, meta }: DestinationProps) {
   const messageId = error || unavailable ? id + '-status' : undefined;
 
   return (
-    <div className="mb-4 grid gap-2">
+    <div className="dalayon-setting-row mb-4 grid gap-2 px-2">
       <div>
         <label htmlFor={id} className="block text-sm font-semibold">{field.label}</label>
         <div id={id + '-help'}><FieldDescription>{field.description}</FieldDescription></div>
       </div>
-      <Input id={id} name={input.name} type="text" value={value} aria-invalid={!!error}
-        aria-describedby={[id + '-help', messageId].filter(Boolean).join(' ')}
-        onChange={(event) => input.onChange(event.target.value)} onFocus={() => input.onFocus()} onBlur={() => input.onBlur()} />
-      {error ? <div id={messageId}><FieldError>{error}</FieldError></div> : unavailable && (
-        <p id={messageId} role="status" className="text-sm text-amber-800">
-          This destination has no published page. The link stays hidden until the page is available.
-        </p>
-      )}
-      {pages && (
-        <select aria-label="Choose a published page" value="" className="w-full rounded border border-gray-200 bg-white px-3 py-2 text-sm"
-          onChange={(event) => input.onChange(event.target.value)}
-        >
-          <option value="" disabled>Choose a published page</option>
-          {pages.map(({ name, publishedUrl, path }) => publishedUrl && (
-            <option key={path} value={publishedUrl}>{name} ({publishedUrl})</option>
-          ))}
-        </select>
-      )}
+      <div className="grid min-w-0 gap-2">
+        <Input id={id} name={input.name} type="text" value={value} aria-invalid={!!error}
+          aria-describedby={[id + '-help', messageId].filter(Boolean).join(' ')}
+          onChange={(event) => input.onChange(event.target.value)} onFocus={() => input.onFocus()} onBlur={() => input.onBlur()} />
+        {error ? <div id={messageId}><FieldError>{error}</FieldError></div> : unavailable && (
+          <p id={messageId} role="status" className="whitespace-normal break-words text-sm text-amber-800">
+            This destination has no published page. The link stays hidden until the page is available.
+          </p>
+        )}
+        {pages && (
+          <select aria-label="Choose a published page" value="" className="w-full min-w-0 rounded border border-gray-200 bg-white px-3 py-2 text-sm"
+            onChange={(event) => input.onChange(event.target.value)}
+          >
+            <option value="" disabled>Choose a published page</option>
+            {pages.map(({ name, publishedUrl, path }) => publishedUrl && (
+              <option key={path} value={publishedUrl}>{name} ({publishedUrl})</option>
+            ))}
+          </select>
+        )}
+      </div>
     </div>
   );
 }

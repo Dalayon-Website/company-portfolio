@@ -1,0 +1,16 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import { inlineCopy, parseCopy } from '../lib/markdown-copy';
+import type { RichCopy } from '../lib/rich-copy';
+
+interface Props {
+  value: RichCopy;
+  inline?: boolean;
+  links?: boolean;
+}
+
+const { value, inline = false, links = true } = Astro.props;
+const content = parseCopy(value);
+---
+
+<TinaMarkdown content={inline ? inlineCopy(content, links) : content} />

@@ -2,7 +2,7 @@
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import PagePreview from './PagePreview.astro';
 import EditorArticle from './EditorArticle.astro';
-import { getBlogPost } from './data';
+import { getPagePreview, type PagePreviewScope } from './data';
 import { islands } from './islands';
 
 export const prerender = false;
@@ -10,11 +10,12 @@ export const prerender = false;
 const { slug } = Astro.params;
 if (!slug) return new Response('Blog post not found', { status: 404 });
 
-const { data: { blog } } = await getBlogPost(slug);
+const scope = { document: 'blog', relativePath: slug + '.md', group: 'template' } satisfies PagePreviewScope;
+const { data } = await getPagePreview(scope);
 ---
 
-<PagePreview page={blog} includeSiteName>
-  <TinaIsland name="blog" wrapper={islands.blog.wrapper} params={{ slug }} primary>
-    <EditorArticle entry={blog} index={{ href: '/blog/', label: 'All posts' }} />
+<PagePreview page={data.blog} chrome={data} scope={scope} includeSiteName>
+  <TinaIsland name="blog" wrapper={islands.blog.wrapper} params={scope} primary>
+    <EditorArticle entry={data.blog} index={{ href: '/blog/', label: 'All posts' }} />
   </TinaIsland>
 </PagePreview>

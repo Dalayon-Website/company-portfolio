@@ -9,7 +9,7 @@
           "heading": "asdas",
           "text": "dsadsa",
           "buttonLabel": "asdasda",
-          "href": "/",
+          "href": "/services/",
           "linkSlide": true,
           "position": {
             "horizontal": "center",
@@ -34,6 +34,7 @@
       "playback": {
         "navigation": "both",
         "autoRotate": true,
+        "hidePlayPause": true,
         "interval": "10"
       },
       "_template": "slideshow"

@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { publicDir } from 'astro:config/server';
 import { imageMetadata } from 'astro/assets/utils';
 import { tinaField } from '@tinacms/astro/tina-field';
-import slideshowScript from '../scripts/slideshow.js?url&no-inline';
+import RichCopy from './RichCopy.astro';
+import { parseCopy } from '../lib/markdown-copy';
 import type { PageSection } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
 import { sectionImagePath } from '../lib/section-media';
 import { isInternalSiteLink } from '../lib/site-links';
@@ -33,13 +35,26 @@ const slides = (section.slides ?? []).flatMap((slide, index) => {
   const mobile = sectionImagePath(slide.mobileImage);
   const image = desktop ?? mobile;
   const label = slide.buttonLabel?.trim();
+  const heading = parseCopy(slide.heading);
+  const headingText = copyText(heading);
+  const hasText = Boolean(copyText(slide.text));
   const [destination] = label || slide.linkSlide ? getVisibleLinks([{
-    label: label || slide.heading?.trim() || slide.alt?.trim() || 'Open slide ' + (index + 1),
+    label: label || headingText || slide.alt?.trim() || 'Open slide ' + (index + 1),
     href: slide.href?.trim(),
   }], publishedPaths) : [];
   const button = label ? destination : undefined;
   const bannerLink = slide.linkSlide ? destination : undefined;
-  const hasContent = Boolean(slide.heading?.trim() || slide.text?.trim() || button);
+  const hasContent = Boolean(headingText || hasText || button);
+  const contentStyles = getSectionStyles(slide.typography);
+  const colors = slide.colors;
+  if (isHexColor(colors?.heading)) contentStyles['--slide-heading-color'] = colors.heading;
+  if (isHexColor(colors?.text)) contentStyles['--slide-text-color'] = colors.text;
+  if (isHexColor(colors?.buttonBackground)) contentStyles['--slide-button-background'] = colors.buttonBackground;
+  if (isHexColor(colors?.buttonText)) contentStyles['--slide-button-text'] = colors.buttonText;
+  if (isHexColor(colors?.buttonBorder)) contentStyles['--slide-button-border'] = colors.buttonBorder;
+  if (isHexColor(colors?.buttonHoverBackground)) contentStyles['--slide-button-hover-background'] = colors.buttonHoverBackground;
+  if (isHexColor(colors?.buttonHoverText)) contentStyles['--slide-button-hover-text'] = colors.buttonHoverText;
+  if (isHexColor(colors?.buttonHoverBorder)) contentStyles['--slide-button-hover-border'] = colors.buttonHoverBorder;
   const overImage = Boolean(image && !below && hasContent);
   const overlay = overImage ? slide.overlay : undefined;
   const color = overlay?.color;
@@ -51,7 +66,7 @@ const slides = (section.slides ?? []).flatMap((slide, index) => {
     '--slide-overlay-direction': overlay.direction === 'down' ? 'to bottom' : 'to top',
   } : undefined;
   return image || hasContent || sectionField ? [{
-    slide, index, desktop, mobile, image, button, bannerLink, hasContent, overImage, overlay, overlayStyles,
+    slide, index, desktop, mobile, image, button, bannerLink, heading, headingText, hasText, hasContent, contentStyles, overImage, overlay, overlayStyles,
   }] : [];
 });
 
@@ -86,10 +101,13 @@ if (referenceRatio) {
 
 const multiple = slides.length > 1;
 const navigation = playback?.navigation ?? 'both';
-const arrows = multiple && (navigation === 'both' || navigation === 'arrows');
+const arrows = multiple && ['both', 'arrows', 'arrows-counter'].includes(navigation);
 const dots = multiple && (navigation === 'both' || navigation === 'dots');
+const counter = multiple && (navigation === 'counter' || navigation === 'arrows-counter');
 const seconds = Number(playback?.interval);
-const delay = playback?.autoRotate ? ([3, 4, 5, 6, 8, 10].includes(seconds) ? seconds : 5) * 1000 : undefined;
+const delay = multiple && playback?.autoRotate ? ([3, 4, 5, 6, 8, 10].includes(seconds) ? seconds : 5) * 1000 : undefined;
+const playPause = Boolean(delay && !playback?.hidePlayPause);
+const pagination = dots || counter || playPause;
 ---
 
 {(slides.length > 0 || sectionField) && (
@@ -99,52 +117,72 @@ const delay = playback?.autoRotate ? ([3, 4, 5, 6, 8, 10].includes(seconds) ? se
   }]}
     style={styles} data-height={layout?.slideHeight} data-first-image-size={referenceRatio ? '' : undefined}
     data-dalayon-editor-target={sectionField} data-slideshow-section={sectionField ? sectionIndex : undefined}
-    data-delay={multiple ? delay : undefined}
-    data-slideshow-arrows={arrows ? '' : undefined} data-slideshow-dots={dots ? '' : undefined}
+    data-slideshow-multiple={multiple ? '' : undefined} data-delay={delay}
+    data-slideshow-loop={playback?.loop === false ? 'off' : undefined}
+    data-slideshow-draggable={multiple && playback?.draggable !== false ? '' : undefined}
+    data-slideshow-arrows={arrows ? playback?.arrowVisibility === 'always' ? 'always' : 'auto' : undefined}
+    data-slideshow-controls-position={playback?.controlsPosition === 'below' ? 'below' : undefined}
+    data-slideshow-dots={dots ? '' : undefined} data-slideshow-pagination={pagination ? '' : undefined}
     role="region" aria-label="Slideshow" aria-roledescription={multiple ? 'carousel' : undefined}>
     <div class="slideshow__stage">
-      <div class="slideshow__slides" data-tina-field={sectionField}>
-        {slides.map(({ slide, index, desktop, mobile, image, button, bannerLink, hasContent, overImage, overlay, overlayStyles }, visibleIndex) => (
-          <div class:list={['slideshow__slide', { 'slideshow__slide--over-image': overImage }]} style={overlayStyles}
-            data-slide-horizontal={overImage ? slide.position?.horizontal : undefined}
-            data-slide-vertical={overImage ? slide.position?.vertical : undefined}
-            data-slide-overlay={overlay?.mode}
-            data-slideshow-slide={index} data-tina-field={tinaField(section, 'slides', index) || undefined}
-            role="group" aria-roledescription="slide" aria-label={(visibleIndex + 1) + ' of ' + slides.length}>
-            {image && (
-              <picture class="slideshow__image" data-tina-field={tinaField(slide, desktop ? 'image' : 'mobileImage') || undefined}>
-                {desktop && mobile && <source media="(max-width: 39.999rem)" srcset={mobile} />}
-                <img src={image} alt={slide.alt?.trim() ?? ''} loading={first && visibleIndex === 0 ? 'eager' : 'lazy'}
-                  fetchpriority={first && visibleIndex === 0 ? 'high' : 'auto'} />
-              </picture>
-            )}
-            {hasContent && (
-              <div class="slideshow__content">
-                {slide.heading?.trim() && <h2 data-tina-field={tinaField(slide, 'heading') || undefined}>{slide.heading}</h2>}
-                {slide.text?.trim() && <p class="section-copy" data-tina-field={tinaField(slide, 'text') || undefined}>{slide.text}</p>}
-                {button && <a class:list={['button', { 'slideshow__stretched-link': bannerLink }]} href={button.href}
-                  data-tina-field={tinaField(slide, 'buttonLabel') || undefined}>{button.label}</a>}
-              </div>
-            )}
-            {!button && bannerLink && <a class="slideshow__banner-link" href={bannerLink.href} aria-label={bannerLink.label}></a>}
-            {!image && !hasContent && <p class="slideshow__placeholder">Add an image or text for this slide</p>}
-          </div>
-        ))}
-        {!slides.length && <p class="slideshow__placeholder">Add a slide</p>}
+      <div class="slideshow__viewport" data-slideshow-viewport>
+        <div class="slideshow__slides" data-tina-field={sectionField}>
+          {slides.map(({ slide, index, desktop, mobile, image, button, bannerLink, heading, headingText, hasText, hasContent, contentStyles, overImage, overlay, overlayStyles }, visibleIndex) => (
+            <div class:list={['slideshow__slide', { 'slideshow__slide--over-image': overImage }]} style={overlayStyles}
+              data-slide-horizontal={overImage ? slide.position?.horizontal : undefined}
+              data-slide-vertical={overImage ? slide.position?.vertical : undefined}
+              data-slide-overlay={overlay?.mode}
+              data-slideshow-slide={index} data-tina-field={tinaField(section, 'slides', index) || undefined}
+              role="group" aria-roledescription="slide" aria-label={(visibleIndex + 1) + ' of ' + slides.length}>
+              {image && (
+                <picture class="slideshow__image" data-tina-field={tinaField(slide, desktop ? 'image' : 'mobileImage') || undefined}>
+                  {desktop && mobile && <source media="(max-width: 39.999rem)" srcset={mobile} />}
+                  <img src={image} alt={slide.alt?.trim() ?? ''} loading={first && visibleIndex === 0 ? 'eager' : 'lazy'}
+                    fetchpriority={first && visibleIndex === 0 ? 'high' : 'auto'} draggable="false" />
+                </picture>
+              )}
+              {hasContent && (
+                <div class="slideshow__content" style={contentStyles}>
+                  {headingText && <h2 data-tina-field={tinaField(slide, 'heading') || undefined}><RichCopy value={heading} inline /></h2>}
+                  {hasText && <div class="section-copy rich-copy" data-tina-field={tinaField(slide, 'text') || undefined}><RichCopy value={slide.text} /></div>}
+                  {button && <a class:list={['button', { 'slideshow__stretched-link': bannerLink }]} href={button.href}
+                    data-tina-field={tinaField(slide, 'buttonLabel') || undefined}>{button.label}</a>}
+                </div>
+              )}
+              {!button && bannerLink && <a class="slideshow__banner-link" href={bannerLink.href} aria-label={bannerLink.label}></a>}
+              {!image && !hasContent && <p class="slideshow__placeholder">Add an image or text for this slide</p>}
+            </div>
+          ))}
+          {!slides.length && <p class="slideshow__placeholder">Add a slide</p>}
+        </div>
       </div>
-      {(arrows || dots) && (
+      {(arrows || pagination) && (
         <div class="slideshow__controls" data-slideshow-controls hidden>
-          {arrows && <button type="button" class="slideshow__arrow" data-slideshow-prev aria-label="Previous slide">‹</button>}
-          {dots && <div class="slideshow__dots" role="group" aria-label="Choose a slide">
-            {slides.map((_, index) => (
-              <button type="button" class="slideshow__dot" data-slideshow-go={index} aria-label={'Go to slide ' + (index + 1)}
-                aria-current={index === 0 ? 'true' : undefined}></button>
-            ))}
+          {arrows && <div class="slideshow__arrows">
+            <button type="button" class="slideshow__arrow" data-slideshow-prev aria-label="Previous slide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 6-6 6 6 6" />
+              </svg>
+            </button>
+            <button type="button" class="slideshow__arrow" data-slideshow-next aria-label="Next slide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </button>
           </div>}
-          {arrows && <button type="button" class="slideshow__arrow" data-slideshow-next aria-label="Next slide">›</button>}
+          {pagination && <div class="slideshow__pagination">
+            {dots && <div class="slideshow__dots" role="group" aria-label="Choose a slide">
+              {slides.map((_, index) => (
+                <button type="button" class="slideshow__dot" data-slideshow-go={index} aria-label={'Go to slide ' + (index + 1)}
+                  aria-current={index === 0 ? 'true' : undefined}></button>
+              ))}
+            </div>}
+            {counter && <span class="slideshow__counter" data-slideshow-counter aria-hidden="true">1 / {slides.length}</span>}
+            {playPause && <button type="button" class="slideshow__rotation" data-slideshow-rotation>Pause</button>}
+          </div>}
         </div>
       )}
+      {multiple && <span class="visually-hidden" data-slideshow-status aria-live="polite" aria-atomic="true"></span>}
     </div>
   </site-slideshow>
 )}
-{multiple && !sectionField && <script is:inline type="module" src={slideshowScript}></script>}

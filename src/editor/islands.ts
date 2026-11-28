@@ -1,37 +1,50 @@
 import type { QueryResult } from '@tinacms/astro/data';
 import type { IslandRegistry } from '@tinacms/astro/experimental';
-import type { BlogQuery, FooterGroupQuery, HeaderGroupQuery, PageQuery, ProjectQuery, SitePageQuery, SiteSettingsQuery } from '../../tina/__generated__/types';
+import type { SiteSettingsQuery } from '../../tina/__generated__/types';
 import HomeSections from '../components/HomeSections.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { siteSettings } from '../lib/site-settings';
 import EditorArticle from './EditorArticle.astro';
 import SettingsBody from './SettingsBody.astro';
-import { getBlogPost, getFooterGroup, getHeaderGroup, getHomepage, getProject, getSitePage, getSiteSettings } from './data';
+import { getPagePreview, getSiteSettings, type PagePreviewData } from './data';
+
+function getScopedPage(_request: Request, params: URLSearchParams) {
+  const document = params.get('document');
+  const relativePath = params.get('relativePath');
+  const group = params.get('group');
+  if ((document !== 'page' && document !== 'sitePage' && document !== 'project' && document !== 'blog') ||
+    !relativePath || (group !== 'template' && group !== 'header' && group !== 'footer')) {
+    throw new Error('Invalid editor page scope');
+  }
+  return getPagePreview({ document, relativePath, group });
+}
+
+const pageData = (result: unknown) => (result as QueryResult<PagePreviewData>).data;
 
 export const islands = {
   home: {
-    fetch: () => getHomepage(),
+    fetch: getScopedPage,
     component: HomeSections,
     wrapper: { tag: 'main' },
-    propsFromData: (result) => ({ data: (result as QueryResult<PageQuery>).data.page }),
+    propsFromData: (result) => ({ data: pageData(result).page }),
   },
   'header-group': {
-    fetch: () => getHeaderGroup(),
+    fetch: getScopedPage,
     component: SiteHeader,
     wrapper: { tag: 'div' },
     propsFromData: (result) => ({
-      group: (result as QueryResult<HeaderGroupQuery>).data.headerGroup,
+      group: pageData(result).headerGroup,
       settings: siteSettings,
       preview: true,
     }),
   },
   'footer-group': {
-    fetch: () => getFooterGroup(),
+    fetch: getScopedPage,
     component: SiteFooter,
     wrapper: { tag: 'div' },
     propsFromData: (result) => ({
-      group: (result as QueryResult<FooterGroupQuery>).data.footerGroup,
+      group: pageData(result).footerGroup,
       settings: siteSettings,
       preview: true,
     }),
@@ -43,29 +56,26 @@ export const islands = {
     propsFromData: (result) => ({ settings: (result as QueryResult<SiteSettingsQuery>).data.siteSettings }),
   },
   'site-page': {
-    fetch: (_request, params) => getSitePage(params.get('slug') ?? ''),
+    fetch: getScopedPage,
     component: HomeSections,
     wrapper: { tag: 'main' },
-    propsFromData: (result) => ({
-      data: (result as QueryResult<SitePageQuery>).data.sitePage,
-      showTitle: true,
-    }),
+    propsFromData: (result) => ({ data: pageData(result).sitePage, showTitle: true }),
   },
   project: {
-    fetch: (_request, params) => getProject(params.get('slug') ?? ''),
+    fetch: getScopedPage,
     component: EditorArticle,
     wrapper: { tag: 'main' },
     propsFromData: (result) => ({
-      entry: (result as QueryResult<ProjectQuery>).data.project,
+      entry: pageData(result).project,
       index: { href: '/work/', label: 'All work' },
     }),
   },
   blog: {
-    fetch: (_request, params) => getBlogPost(params.get('slug') ?? ''),
+    fetch: getScopedPage,
     component: EditorArticle,
     wrapper: { tag: 'main' },
     propsFromData: (result) => ({
-      entry: (result as QueryResult<BlogQuery>).data.blog,
+      entry: pageData(result).blog,
       index: { href: '/blog/', label: 'All posts' },
     }),
   },

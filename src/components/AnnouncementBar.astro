@@ -1,7 +1,10 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
 import rotationScript from '../scripts/announcement-rotation.js?url&no-inline';
 import type { LayoutSection } from '../lib/layout-groups';
+import { parseCopy } from '../lib/markdown-copy';
+import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
 import { isInternalSiteLink } from '../lib/site-links';
 import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
@@ -16,20 +19,21 @@ const { section, previewIndex } = Astro.props;
 const { colors, layout, rotation } = section;
 const preview = previewIndex !== undefined;
 const legacy = section.messages == null;
-const messages = (section.messages ?? [{ text: section.text }]).flatMap((message, index) =>
-  message?.text?.trim() && !message.hidden ? [{ message, index }] : []);
+const messages = (section.messages ?? [{ text: section.text }]).flatMap((message, index) => {
+  if (!message || message.hidden) return [];
+  const text = parseCopy(message.text);
+  const label = copyText(text);
+  return label ? [{ message, index, text, label }] : [];
+});
 const publishedPaths = messages.some(({ message }) => isInternalSiteLink(message.href?.trim() ?? ''))
   ? (await getPublishedNavigation()).publishedPaths
   : undefined;
-const slides = messages.map(({ message, index }) => {
-  const text = message.text?.trim() ?? '';
-  return {
-    text,
-    href: getVisibleLinks([{ label: text, href: message.href }], publishedPaths)[0]?.href.trim(),
-    field: (legacy ? tinaField(section, 'text') : tinaField(message, 'text')) || undefined,
-    index,
-  };
-});
+const slides = messages.map(({ message, index, text, label }) => ({
+  text,
+  href: getVisibleLinks([{ label, href: message.href }], publishedPaths)[0]?.href.trim(),
+  field: (legacy ? tinaField(section, 'text') : tinaField(message, 'text')) || undefined,
+  index,
+}));
 const grid = rotation?.display === 'grid';
 const isSlider = !grid && slides.length > 1;
 const showControls = isSlider && !rotation?.hideArrows;
@@ -61,7 +65,7 @@ const styles = {
         {slides.map(({ text, href, field, index }) => (
           <p class="site-announcement__message" data-tina-field={field} data-announcement-message={preview ? index : undefined}
             data-dalayon-editor-target={tinaField(section, 'messages', index) || undefined}>
-            {href ? <a href={href}>{text}</a> : text}
+            {href ? <a href={href}><RichCopy value={text} inline links={false} /></a> : <RichCopy value={text} inline />}
           </p>
         ))}
         {slides.length === 0 && <button class="site-announcement__placeholder" type="button">Add announcement text</button>}

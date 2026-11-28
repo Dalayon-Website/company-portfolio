@@ -2,11 +2,13 @@
 import { tinaField } from '@tinacms/astro/tina-field';
 import ContentList from './ContentList.astro';
 import HeroSection from './HeroSection.astro';
+import RichCopy from './RichCopy.astro';
 import SectionPhoto from './SectionPhoto.astro';
 import SlideshowSection from './SlideshowSection.astro';
 import { getProjects, projectPath } from '../lib/projects';
 import { blogPostPath, getBlogPosts } from '../lib/blogs';
 import { getSectionType, type PageTemplate } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
 import { isExternalSiteLink, isInternalSiteLink } from '../lib/site-links';
 import { sectionImagePath, type SectionPhotoData } from '../lib/section-media';
@@ -65,10 +67,10 @@ const emptyProjects = 'Case studies will appear here as they are published.';
       style={styles}
       data-tina-field={tinaField(section) || undefined}
     >
-      {section.eyebrow?.trim() && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}>{section.eyebrow}</p>}
-      <Heading class:list={[{ 'visually-hidden': (type === 'listing' || type === 'posts') && index === titleIndex && data.hideTitle }]} data-tina-field={tinaField(section, 'heading') || undefined}>{section.heading}</Heading>
-      {section.body && <p class="section-copy" data-tina-field={tinaField(section, 'body') || undefined}>{section.body}</p>}
-      {section.supportingText?.trim() && <p class="section-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}>{section.supportingText}</p>}
+      {copyText(section.eyebrow) && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>}
+      <Heading class:list={[{ 'visually-hidden': (type === 'listing' || type === 'posts') && index === titleIndex && data.hideTitle }]} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
+      {copyText(section.body) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}
+      {copyText(section.supportingText) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}><RichCopy value={section.supportingText} /></div>}
       {type === 'image' && <SectionPhoto photo={section} />}
       {type === 'gallery' && photos.length > 0 && (
         <div class="section-gallery" data-tina-field={tinaField(section, 'photos') || undefined}>

@@ -1,10 +1,27 @@
 import { siteStyleOptions } from './site-theme';
 
-const paddingChoices = [
+export const sectionPaddingPresets = [
   ['none', 'None', '0'],
   ['compact', 'Compact', 'clamp(1rem, 3vw, 2rem)'],
   ['roomy', 'Roomy', 'clamp(3rem, 8vw, 6rem)'],
 ] as const;
+
+export const sectionPaddingMax = 100;
+
+export function normalizeSectionPadding(value?: number | null) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(sectionPaddingMax, Math.max(0, Math.round(value)))
+    : 0;
+}
+
+export const sectionPaddingControls = {
+  topSpacing: { label: 'Top', property: '--section-padding-top', desktop: 'topSpacing' },
+  bottomSpacing: { label: 'Bottom', property: '--section-padding-bottom', desktop: 'bottomSpacing' },
+  mobileTopSpacing: { label: 'Mobile top', property: '--section-padding-top-mobile', desktop: 'topSpacing' },
+  mobileBottomSpacing: { label: 'Mobile bottom', property: '--section-padding-bottom-mobile', desktop: 'bottomSpacing' },
+} as const;
+type PaddingControl = keyof typeof sectionPaddingControls;
+export const sectionPaddingNames = Object.keys(sectionPaddingControls) as PaddingControl[];
 
 export const sectionLayoutControls = {
   sectionWidth: {
@@ -27,7 +44,7 @@ export const sectionLayoutControls = {
     ],
   },
   textSize: {
-    label: 'Body text size',
+    label: 'Text size',
     property: '--section-text-size',
     choices: [
       ['small', 'Small', '0.875rem'],
@@ -43,10 +60,8 @@ export const sectionLayoutControls = {
       ['large', 'Large', '1.25rem'],
     ],
   },
-  topSpacing: { label: 'Top padding', property: '--section-padding-top', choices: paddingChoices },
-  bottomSpacing: { label: 'Bottom padding', property: '--section-padding-bottom', choices: paddingChoices },
   contentGap: {
-    label: 'Gap between content',
+    label: 'Gap',
     property: '--section-gap',
     choices: [
       ['compact', 'Compact', '0.5rem'],
@@ -66,7 +81,8 @@ export const sectionLayoutControls = {
 } as const;
 
 type ControlName = keyof typeof sectionLayoutControls;
-export type SectionLayout = Partial<Record<ControlName, string | null>>;
+export type SectionLayout = Partial<Record<ControlName | PaddingControl, string | null>> &
+  Partial<Record<`${PaddingControl}Pixels`, number | null>>;
 
 export function getSectionStyles(layout?: SectionLayout | null) {
   const styles: Record<string, string> = {};
@@ -76,6 +92,16 @@ export function getSectionStyles(layout?: SectionLayout | null) {
     const { property, choices } = sectionLayoutControls[name];
     const choice = choices.find(([value]) => value === layout[name]);
     if (choice) styles[property] = choice[2];
+  }
+
+  for (const name of sectionPaddingNames) {
+    const { property } = sectionPaddingControls[name];
+    if (layout[name] === 'custom') {
+      styles[property] = normalizeSectionPadding(layout[`${name}Pixels`]) + 'px';
+    } else {
+      const preset = sectionPaddingPresets.find(([value]) => value === layout[name]);
+      if (preset) styles[property] = preset[2];
+    }
   }
 
   return styles;
