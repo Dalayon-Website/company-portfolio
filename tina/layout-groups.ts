@@ -201,8 +201,8 @@ const footerAppearance = [
   hiddenField,
 ] satisfies TinaField[];
 
-function footerLayout(controls: TinaField[]): TinaField {
-  const widthAndType = layoutField((name) => name === 'sectionWidth' || name === 'textSize');
+function footerLayout(controls: TinaField[], hasHeadings = false): TinaField {
+  const widthAndType = layoutField((name) => name === 'sectionWidth' || name === 'textSize' || (hasHeadings && name === 'headingSize'));
   return { ...widthAndType, label: 'Layout', fields: [
     ...widthAndType.fields,
     { type: 'string', name: 'topSpacing', label: 'Top padding', ui: { component: 'hidden' } },
@@ -230,7 +230,7 @@ export const footerCollection = {
           ui: { defaultItem: { blocks: [{ _template: 'brand' }, { _template: 'menu', heading: copyDefault('Explore') }, { _template: 'contact' }] } },
           fields: [
             { type: 'object', name: 'blocks', label: 'Footer blocks', list: true, templates: mainFooterBlocks },
-            footerLayout([headerChoice('columns', 'Desktop columns', { '1': 'One', '2': 'Two', '3': 'Three' }, '3')]),
+            footerLayout([headerChoice('columns', 'Desktop columns', { '1': 'One', '2': 'Two', '3': 'Three' }, '3')], true),
             ...footerAppearance,
             richCopyField('text', 'Footer text'),
             footerLinks('Footer links'),
@@ -253,7 +253,7 @@ export const footerCollection = {
           fields: [
             footerHeading,
             footerText,
-            layout(),
+            layoutField((name) => ['headingSize', 'textSize', 'topSpacing', 'bottomSpacing'].includes(name)),
             hiddenField,
           ],
         },

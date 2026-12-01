@@ -6,8 +6,8 @@
         {
           "image": "/uploads/BF_Home_Page_Banner_-_Desktop_v2.webp",
           "mobileImage": "/uploads/BF_Home_Page_Banner_-_Mobile_v2.webp",
-          "heading": "asdas",
-          "text": "dsadsa",
+          "heading": "asdas\n",
+          "text": "dsadsa\n",
           "buttonLabel": "asdasda",
           "href": "/services/",
           "linkSlide": true,
@@ -21,46 +21,119 @@
         },
         {
           "image": "/uploads/Desktop___Cream_ticket.png",
-          "mobileImage": "/uploads/Mobile___Cream_ticket.png"
+          "mobileImage": "/uploads/Mobile___Cream_ticket.png",
+          "heading": "",
+          "text": ""
         }
       ],
       "layout": {
-        "slideHeight": "adapt-first",
-        "contentPosition": "overlay",
         "sectionWidth": "edge",
         "topSpacing": "none",
-        "bottomSpacing": "none"
+        "bottomSpacing": "none",
+        "slideHeight": "adapt-first",
+        "contentPosition": "overlay"
       },
       "playback": {
         "navigation": "both",
         "autoRotate": true,
-        "hidePlayPause": true,
-        "interval": "10"
+        "interval": "10",
+        "hidePlayPause": true
       },
       "_template": "slideshow"
     },
     {
-      "heading": "DALAYON",
-      "body": "Company portfolio",
+      "eyebrow": "",
+      "heading": "DALAYON\n",
+      "body": "Company portfolio\n",
+      "supportingText": "",
       "buttonLabel": "View our work",
       "_template": "hero"
     },
     {
-      "heading": "Featured work",
+      "heading": "Featured work\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
       "_template": "work"
     },
     {
-      "heading": "Capabilities",
-      "_template": "capabilities"
-    },
-    {
-      "heading": "Contact",
+      "heading": "Contact\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
       "_template": "contact"
     },
     {
-      "heading": "banner",
       "image": "/uploads/Desktop___Cream_ticket.png",
+      "caption": "",
+      "heading": "banner\n",
+      "eyebrow": "",
+      "body": "",
+      "supportingText": "",
       "_template": "image"
+    },
+    {
+      "marqueeBlocks": [
+        {
+          "text": "DALAYON\n",
+          "_template": "text"
+        }
+      ],
+      "heading": "Marquee\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
+      "layout": {
+        "sectionWidth": "edge",
+        "topSpacing": "custom",
+        "topSpacingPixels": 24,
+        "bottomSpacing": "custom",
+        "bottomSpacingPixels": 24
+      },
+      "_template": "marquee"
+    },
+    {
+      "heading": "Frequently asked questions\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
+      "_template": "faq"
+    },
+    {
+      "heading": "Latest posts\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
+      "layout": {
+        "blogLayout": "grid",
+        "projectLimit": 3
+      },
+      "_template": "posts"
+    },
+    {
+      "heading": "Video\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
+      "_template": "video"
+    },
+    {
+      "heading": "Multicolumn\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
+      "layout": {
+        "desktopColumns": "3",
+        "mobileColumns": "1"
+      },
+      "_template": "multicolumn"
+    },
+    {
+      "heading": "Multirow\n",
+      "body": "",
+      "eyebrow": "",
+      "supportingText": "",
+      "_template": "multirow"
     }
   ]
 }

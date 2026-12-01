@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { FieldsBuilder, Input, Select, useCMS, type AnyField, type FieldRenderProps, type Form } from 'tinacms';
 import { contentPath, footerDocument, headerDocument, templatePreviewPath } from '../src/lib/editor-pages';
 import { getHeroImagePosition } from '../src/lib/page-sections';
-import { normalizeSectionPadding, sectionPaddingMax, sectionPaddingNames } from '../src/lib/section-layout';
+import { normalizeSectionPadding, sectionPaddingMax, sectionPaddingNames, sectionTypographyNames } from '../src/lib/section-layout';
 import { sectionImagePath } from '../src/lib/section-media';
 import { editorTemplateUrl, navigateEditorPage, useEditorPages } from './editor-pages';
 import { sameEditorValue } from './preview-history';
@@ -209,6 +209,7 @@ type InlineSettings = {
   activePath?: string | null;
   headerIndex?: number;
   hero?: boolean;
+  featuredWork?: boolean;
   slideIndex?: number;
 };
 
@@ -242,10 +243,12 @@ function slideshowSettingsFields(fields: AnyField[], sectionPath: string) {
   const padding = fields.find((field) => field.name === sectionPath + '._padding');
   if (!layout || !navigation || !isSettingsGroup(layout) || !isSettingsGroup(navigation)) return fields;
 
+  const typography = (field: AnyField) => sectionTypographyNames.includes(field.name);
   return [
-    ...layout.fields.map((field) => ({ ...field, name: layout.name + '.' + field.name })),
+    ...layout.fields.filter((field) => !typography(field)).map((field) => ({ ...field, name: layout.name + '.' + field.name })),
     { ...navigation, defaultOpen: true, fields: navigation.fields.map((field) => field.name === 'navigation'
       ? { ...field, component: SlideshowNavigation } : field) },
+    { ...layout, fields: layout.fields.filter(typography) },
     ...(padding ? [padding] : []),
     ...fields.filter((field) => field !== layout && field !== navigation && field !== padding),
   ];
@@ -288,11 +291,12 @@ const sectionSettingsOrder: Record<string, string[]> = {
   header: ['logo', 'menu', 'layout', '_typography', 'colors', '_padding'],
   announcement: ['rotation', '_appearance', '_typography', '_padding'],
   footer: ['_content', '_links', 'sectionWidth', 'contentGap', '_appearance', '_typography', '_padding'],
+  contact: ['_content', 'form', '_links', 'layout', '_typography', '_padding'],
 };
-const defaultSettingsOrder = ['_image', '_content', '_button', '_links', 'layout', '_typography', 'colors', '_padding'];
+const defaultSettingsOrder = ['_image', 'video', '_content', '_button', '_links', 'layout', '_typography', 'colors', '_padding'];
 
 function organizeEditorFields(fields: AnyField[], panelPath: string, template?: string) {
-  fields = splitSettingsGroup(fields, panelPath, 'layout', 'typography', 'Typography', ['headingSize', 'textSize', 'buttonTextSize']);
+  fields = splitSettingsGroup(fields, panelPath, 'layout', 'typography', 'Typography', sectionTypographyNames);
   if (template === 'hero') {
     fields = splitSettingsGroup(fields, panelPath, 'media', 'mobileMedia', 'Mobile media', ['mobileImage']);
   }
@@ -305,13 +309,15 @@ function organizeEditorFields(fields: AnyField[], panelPath: string, template?: 
   }
   fields = fields.map((field) => field.name === panelPath + '.layout' && isSettingsGroup(field)
     ? { ...field, fields: orderSettings(field.fields,
-      ['imagePosition', 'alignment', 'horizontalPosition', 'verticalPosition', 'mediaWidth', 'contentGap', 'sectionWidth', 'minimumHeight']) } : field);
+      ['projectLayout', 'blogLayout', 'desktopColumns', 'mobileColumns', 'projectLimit', 'rowOrder',
+        'marqueeDirection', 'marqueeSpeed', 'marqueeGap', 'showMarqueeHeading', 'openFirstQuestion', 'imagePosition', 'direction', 'alignment', 'horizontalPosition',
+        'verticalPosition', 'mediaWidth', 'contentGap', 'sectionWidth', 'minimumHeight']) } : field);
 
-  const priorityLists = ['slides', 'messages', 'photos', 'blocks'];
+  const priorityLists = ['slides', 'messages', 'photos', 'blocks', 'marqueeBlocks', 'questions', 'columns', 'rows'];
   const groups = [
-    { name: 'image', label: 'Image', fields: ['image', 'mobileImage', 'alt', 'caption'], open: true },
-    { name: 'content', label: 'Content', fields: ['heading', 'eyebrow', 'body', 'text', 'supportingText', 'hideLogo'], open: true },
-    { name: 'button', label: 'Button', fields: ['buttonLabel', 'buttonHref', 'href', 'linkSlide', 'buttonStyle'], open: false },
+    { name: 'image', label: 'Image', fields: ['image', 'mobileImage', 'imageRatio', 'alt', 'caption'], open: true },
+    { name: 'content', label: 'Content', fields: ['heading', 'eyebrow', 'body', 'text', 'supportingText', 'question', 'answer', 'hideLogo'], open: true },
+    { name: 'button', label: 'Button', fields: ['buttonLabel', 'primaryHref', 'href', 'linkSlide', 'buttonStyle'], open: false },
     { name: 'links', label: 'Links', fields: ['label', 'href', 'email', 'links', 'socialLinks'], open: true },
   ];
   const editing = (field: AnyField, names: string[]) => field.component !== 'hidden' &&
@@ -449,6 +455,7 @@ export function withPageControls(form: Form) {
       if (panelPath) fields = inlineSettingsFields(organizeEditorFields(fields, panelPath, template), {
         panelPath, activePath, headerIndex: headerPath && sectionPath ? Number(sectionPath[1]) : undefined,
         hero: heroPath === panelPath,
+        featuredWork: template === 'work',
         slideIndex: carousel === 'slideshow' && slide ? Number(slide[3]) : undefined,
       });
       return { ...group, fields: [{ ...settingsHeaderField, label: group.label, panelPath, carousel, slideSelection }, ...fields] };
@@ -476,14 +483,15 @@ function SettingsAccordion({ tinaForm, field }: {
   const relativeName = field.name.slice(panelPath.length + 1);
   const heroAccordion = settings.hero ? relativeName : '';
   const watchHero = ['layout', 'media', 'colors', 'colors.overlay'].includes(heroAccordion);
+  const watchFeaturedWork = settings.featuredWork && relativeName === 'layout';
   const slideOverlay = slideIndex !== undefined && relativeName === 'overlay';
   const sectionIndex = Number(panelPath.split('.')[1]);
   const { disclosures } = getPreviewState(window.location.hash);
   const targeted = isWithin(activePath, field.name) || field.leadingFields?.some(({ name }) => isWithin(activePath, name)) === true;
   const [open, setOpen] = useDisclosureState(disclosures, 'settings:' + tinaForm.id + ':' + field.name, targeted || field.defaultOpen === true);
-  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || slideOverlay
+  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || watchFeaturedWork || slideOverlay
     ? tinaForm.subscribe(refresh, { values: true })
-    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, slideOverlay, tinaForm]);
+    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, watchFeaturedWork, slideOverlay, tinaForm]);
   const selection = useSyncExternalStore(subscribe, () => {
     const section = tinaForm.values?.sections?.[sectionIndex];
     if (watchDisplay) return section?.rotation?.display;
@@ -494,6 +502,7 @@ function SettingsAccordion({ tinaForm, field }: {
     }
     if (paddingSource) return sectionPaddingNames.filter((name) => section?.[paddingSource]?.[name] === 'custom').join(' ');
     if (watchSecondRow) return tinaForm.values?.sections?.[headerIndex]?.menu?.row;
+    if (watchFeaturedWork) return section?.layout?.projectLayout ?? 'grid';
     if (heroAccordion === 'layout' || heroAccordion === 'media') return getHeroImagePosition(section?.layout?.imagePosition);
     if (heroAccordion === 'colors') {
       return getHeroImagePosition(section?.layout?.imagePosition) === 'banner' &&
@@ -519,6 +528,7 @@ function SettingsAccordion({ tinaForm, field }: {
     if (watchPlayback && name === 'arrowVisibility') {
       return controlsPosition !== 'below' && ['both', 'arrows', 'arrows-counter'].includes(navigation);
     }
+    if (watchFeaturedWork && (name === 'desktopColumns' || name === 'mobileColumns')) return selection !== 'list';
     if (heroAccordion === 'layout' && ['minimumHeight', 'horizontalPosition', 'verticalPosition'].includes(name)) return selection === 'banner';
     if ((heroAccordion === 'layout' && name === 'alignment') || (heroAccordion === 'media' && name === 'ratio')) return selection !== 'banner';
     if (heroAccordion === 'colors' && name === 'overlay') return selection === true;

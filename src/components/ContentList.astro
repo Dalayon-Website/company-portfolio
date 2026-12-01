@@ -6,13 +6,20 @@ interface Props {
   entries: { href: string; title: string; summary: CopyValue }[];
   emptyMessage: string;
   heading?: 'h2' | 'h3';
+  layout?: 'grid' | 'list';
+  desktopColumns?: string | null;
+  mobileColumns?: string | null;
 }
 
-const { entries, emptyMessage, heading: Heading = 'h3' } = Astro.props;
+const { entries, emptyMessage, heading: Heading = 'h3', layout, desktopColumns, mobileColumns } = Astro.props;
+const styles = layout === 'grid' ? {
+  '--content-list-desktop-columns': ['1', '2', '3', '4'].find((columns) => columns === desktopColumns),
+  '--content-list-mobile-columns': ['1', '2'].find((columns) => columns === mobileColumns),
+} : undefined;
 ---
 
 {entries.length ? (
-  <ul class="content-list">
+  <ul class="content-list" data-layout={layout} style={styles}>
     {entries.map(({ href, title, summary }) => (
       <li>
         <Heading><a href={href}>{title}</a></Heading>

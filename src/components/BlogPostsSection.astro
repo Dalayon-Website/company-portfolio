@@ -1,0 +1,58 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import SectionPhoto from './SectionPhoto.astro';
+import { isFeaturedProjectLimit, type PageSection } from '../lib/page-sections';
+import type { RichCopy as CopyValue } from '../lib/rich-copy';
+
+interface Props {
+  section: PageSection;
+  entries: { href: string; title: string; summary: CopyValue; cover?: string | null; coverAlt?: string | null }[];
+  heading: 'h2' | 'h3';
+}
+
+const { section, entries, heading: Heading } = Astro.props;
+const { layout } = section;
+const limit = isFeaturedProjectLimit(layout?.projectLimit) ? layout.projectLimit : undefined;
+const posts = entries.slice(0, limit);
+const showPlaceholders = posts.length === 0 && Boolean(tinaField(section));
+const placeholderCount = showPlaceholders ? Math.min(limit ?? 4, 4) : 0;
+const cardCount = posts.length || placeholderCount;
+const useCarousel = layout?.blogLayout === 'carousel' && cardCount > 1;
+const display = useCarousel ? 'carousel' : layout?.blogLayout === 'editorial' ? 'editorial' : 'grid';
+const List = useCarousel ? 'blog-post-carousel' : 'div';
+const desktopColumns = Math.min(cardCount, Number(['1', '2', '3', '4'].find((value) => value === layout?.desktopColumns) ?? '3'));
+const mobileColumns = layout?.mobileColumns === '2' && cardCount > 1 ? '2' : '1';
+---
+
+{cardCount > 0 ? (
+  <List class="blog-posts" data-display={display}
+    style={{
+      '--additional-columns-desktop': desktopColumns,
+      '--additional-columns-mobile': mobileColumns,
+      '--blog-featured-span': Math.min(desktopColumns, 2),
+    }}>
+    <ul class="blog-posts__list" tabindex={useCarousel ? 0 : undefined} aria-label={useCarousel ? 'Blog posts carousel' : undefined}>
+      {Array.from({ length: placeholderCount }, () => (
+        <li class="section-placeholder-card">
+          <div class="section-placeholder-media" aria-hidden="true"></div>
+          <Heading>Post title</Heading>
+          <p>Post summary</p>
+        </li>
+      ))}
+      {posts.map(({ cover, coverAlt, href, title, summary }) => (
+        <li>
+          <SectionPhoto photo={{ image: cover, alt: coverAlt }} loading="lazy" />
+          <Heading><a href={href}>{title}</a></Heading>
+          <p><RichCopy value={summary} inline /></p>
+        </li>
+      ))}
+    </ul>
+    {useCarousel && (
+      <div class="blog-posts__controls" hidden>
+        <button type="button" class="button button-secondary" data-blog-previous>Previous</button>
+        <button type="button" class="button button-secondary" data-blog-next>Next</button>
+      </div>
+    )}
+  </List>
+) : <p>No blog posts yet.</p>}

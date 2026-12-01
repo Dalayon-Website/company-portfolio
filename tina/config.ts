@@ -2,7 +2,7 @@ import { defineConfig, type Collection, type TinaField } from 'tinacms';
 import type { LayoutSection } from '../src/lib/layout-groups';
 import { copyText } from '../src/lib/rich-copy';
 import { makeSitePageSlug } from '../src/lib/site-page-slug';
-import { defaultStorySections } from '../src/lib/page-sections';
+import { defaultStorySections, legacyMarqueeBlocks, legacyTextBlocks, type PageSection } from '../src/lib/page-sections';
 import { settingsCollection } from './site-settings';
 import { footerCollection, headerCollection } from './layout-groups';
 import { keepGroupDraft, pageGroupLabel, withPageControls } from './page-groups';
@@ -141,6 +141,18 @@ export default defineConfig({
         section?._template === 'announcement' && section.messages == null && typeof section.text === 'string' && section.text.trim()
           ? { ...section, messages: [{ text: copyDefault(section.text) }], text: null }
           : section);
+      initialValues = { ...initialValues, sections };
+    }
+    if (label === 'Template' && Array.isArray(initialValues?.sections)) {
+      const sections = initialValues.sections.map((section: PageSection | null) => {
+        if (section?._template === 'text' && section.blocks == null) {
+          return { ...section, blocks: legacyTextBlocks(section), body: null, eyebrow: null, supportingText: null };
+        }
+        if (section?._template === 'marquee' && section.marqueeBlocks == null && section.marqueeItems != null) {
+          return { ...section, marqueeBlocks: legacyMarqueeBlocks(section), marqueeItems: null };
+        }
+        return section;
+      });
       initialValues = { ...initialValues, sections };
     }
     return trackPreviewEdits(keepGroupDraft(withPageControls(createForm({ ...formConfig, label, initialValues }))));

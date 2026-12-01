@@ -1,6 +1,6 @@
 import type { SectionLayout } from './section-layout';
 import type { SectionPhotoData } from './section-media';
-import type { RichCopy } from './rich-copy';
+import { copyText, type RichCopy } from './rich-copy';
 
 export type SectionType = {
   _template?: string | null;
@@ -16,13 +16,13 @@ type MediaOverlay = {
 };
 
 export type SlideshowSlide = SectionPhotoData & {
-  mobileImage?: string | null;
   heading?: RichCopy;
   text?: RichCopy;
   buttonLabel?: string | null;
   href?: string | null;
   linkSlide?: boolean | null;
-  typography?: Pick<SectionLayout, 'headingSize' | 'textSize' | 'buttonTextSize'> | null;
+  typography?: Pick<SectionLayout, 'headingSize' | 'mobileHeadingSize' | 'textSize' | 'mobileTextSize'
+    | 'buttonTextSize' | 'mobileButtonTextSize'> | null;
   colors?: {
     heading?: string | null;
     text?: string | null;
@@ -37,26 +37,81 @@ export type SlideshowSlide = SectionPhotoData & {
   overlay?: MediaOverlay | null;
 };
 
+export type RichTextBlock = SectionType & {
+  heading?: RichCopy;
+  text?: RichCopy;
+  label?: string | null;
+  href?: string | null;
+  buttonStyle?: string | null;
+  layout?: SectionLayout | null;
+};
+
+export type ContentCard = SectionPhotoData & {
+  heading?: RichCopy;
+  body?: RichCopy;
+  buttonLabel?: string | null;
+  primaryHref?: string | null;
+  buttonStyle?: string | null;
+};
+
+export type MarqueeBlock = SectionType & SectionPhotoData & {
+  text?: RichCopy;
+  icon?: string | null;
+  primaryHref?: string | null;
+  color?: string | null;
+  size?: number | null;
+  mobileSize?: number | null;
+  length?: number | null;
+  thickness?: number | null;
+  rounded?: boolean | null;
+  layout?: SectionLayout | null;
+};
+
 export type PageSection = SectionType & SectionPhotoData & {
+  marqueeBlocks?: ReadonlyArray<MarqueeBlock | null> | null;
+  marqueeItems?: ReadonlyArray<(SectionPhotoData & { text?: RichCopy }) | null> | null;
+  questions?: ReadonlyArray<{ question?: string | null; answer?: RichCopy; hidden?: boolean | null } | null> | null;
+  columns?: ReadonlyArray<ContentCard | null> | null;
+  rows?: ReadonlyArray<ContentCard | null> | null;
+  video?: {
+    url?: string | null;
+    poster?: string | null;
+    captions?: string | null;
+    title?: string | null;
+    loop?: boolean | null;
+  } | null;
+  imageRatio?: string | null;
+  blocks?: ReadonlyArray<RichTextBlock | null> | null;
   heading?: RichCopy;
   body?: RichCopy;
   eyebrow?: RichCopy;
   supportingText?: RichCopy;
   layout?: (SectionLayout & {
     imagePosition?: string | null;
+    direction?: string | null;
     alignment?: string | null;
     minimumHeight?: string | null;
     horizontalPosition?: string | null;
     verticalPosition?: string | null;
     slideHeight?: string | null;
     contentPosition?: string | null;
+    projectLayout?: string | null;
+    desktopColumns?: string | null;
+    mobileColumns?: string | null;
+    projectLimit?: number | null;
+    blogLayout?: string | null;
+    rowOrder?: string | null;
+    marqueeDirection?: string | null;
+    marqueeSpeed?: string | null;
+    marqueeGap?: number | null;
+    showMarqueeHeading?: boolean | null;
+    openFirstQuestion?: boolean | null;
   }) | null;
   buttonLabel?: string | null;
-  buttonHref?: string | null;
   primaryHref?: string | null;
   buttonStyle?: string | null;
   buttons?: { secondaryLabel?: string | null; secondaryHref?: string | null } | null;
-  media?: (SectionPhotoData & { mobileImage?: string | null; ratio?: string | null }) | null;
+  media?: (SectionPhotoData & { ratio?: string | null }) | null;
   colors?: {
     background?: string | null;
     text?: string | null;
@@ -77,6 +132,12 @@ export type PageSection = SectionType & SectionPhotoData & {
     interval?: string | null;
   } | null;
   email?: string | null;
+  form?: {
+    showPhone?: boolean | null;
+    width?: string | null;
+    submitLabel?: string | null;
+    submitStyle?: string | null;
+  } | null;
 };
 
 export type PageTemplate = {
@@ -87,8 +148,32 @@ export type PageTemplate = {
 
 export const defaultStorySections = [{ _template: 'story' }];
 
+export function isFeaturedProjectLimit(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
 export function getHeroImagePosition(value?: string | null) {
   return value || 'banner';
+}
+
+export function legacyTextBlocks(section: PageSection): RichTextBlock[] {
+  const blocks: RichTextBlock[] = [
+    { _template: 'eyebrow', text: section.eyebrow },
+    { _template: 'heading', heading: section.heading },
+    { _template: 'text', text: section.body },
+    { _template: 'text', text: section.supportingText },
+  ];
+  return blocks.filter((block) => copyText(block.heading ?? block.text));
+}
+
+export function legacyMarqueeBlocks(section: PageSection): MarqueeBlock[] {
+  const blocks: MarqueeBlock[] = [];
+  for (const item of section.marqueeItems ?? []) {
+    if (!item) continue;
+    if (item.image) blocks.push({ _template: 'icon', image: item.image, alt: item.alt, hidden: item.hidden, size: 64 });
+    if (copyText(item.text)) blocks.push({ _template: 'text', text: item.text, hidden: item.hidden });
+  }
+  return blocks;
 }
 
 export function getSectionType(section: SectionType) {

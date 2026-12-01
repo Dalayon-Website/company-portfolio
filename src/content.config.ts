@@ -17,11 +17,17 @@ const mediaOverlay = z.object({
   direction: z.enum(['up', 'down']).nullish(),
 });
 
-const sectionLayout = z.object({
-  sectionWidth: z.string().nullish(),
+const sectionTypography = z.object({
   headingSize: z.string().nullish(),
+  mobileHeadingSize: z.string().nullish(),
   textSize: z.string().nullish(),
+  mobileTextSize: z.string().nullish(),
   buttonTextSize: z.string().nullish(),
+  mobileButtonTextSize: z.string().nullish(),
+});
+
+const sectionLayout = sectionTypography.extend({
+  sectionWidth: z.string().nullish(),
   topSpacing: z.string().nullish(),
   bottomSpacing: z.string().nullish(),
   topSpacingPixels: z.number().nullish(),
@@ -34,13 +40,32 @@ const sectionLayout = z.object({
   mediaWidth: z.string().nullish(),
   imagePosition: z.enum(['stacked', 'left', 'right', 'banner']).nullish(),
   alignment: z.enum(['left', 'center']).nullish(),
-  minimumHeight: z.enum(['auto', 'short', 'medium', 'tall', 'full']).nullish(),
+  minimumHeight: z.enum(['auto', 'adapt', 'short', 'medium', 'tall', 'full']).nullish(),
   horizontalPosition: z.enum(['left', 'center', 'right']).nullish(),
   verticalPosition: z.enum(['top', 'center', 'bottom']).nullish(),
+  blogLayout: z.enum(['grid', 'editorial', 'carousel']).nullish(),
+  desktopColumns: z.enum(['auto', '1', '2', '3', '4']).nullish(),
+  mobileColumns: z.enum(['auto', '1', '2']).nullish(),
+  projectLimit: z.number().int().positive().nullish(),
+  rowOrder: z.enum(['alternate', 'imageFirst', 'textFirst']).nullish(),
+  marqueeDirection: z.enum(['left', 'right']).nullish(),
+  marqueeSpeed: z.enum(['slow', 'standard', 'fast']).nullish(),
+  marqueeGap: z.number().min(0).max(100).nullish(),
+  showMarqueeHeading: z.boolean().nullish(),
+  openFirstQuestion: z.boolean().nullish(),
+});
+
+const contentCard = photo.extend({
+  mobileImage: z.string().nullish(),
+  heading: z.string().nullish(),
+  body: z.string().nullish(),
+  buttonLabel: z.string().nullish(),
+  primaryHref: z.string().nullish(),
+  buttonStyle: z.enum(['primary', 'secondary']).nullish(),
 });
 
 const pageSection = z.object({
-  _template: z.enum(['hero', 'work', 'capabilities', 'contact', 'text', 'image', 'gallery', 'cta']),
+  _template: z.enum(['hero', 'gallery', 'marquee', 'newsletter', 'posts', 'video', 'faq', 'multicolumn', 'multirow']),
   heading: z.string().min(1),
   body: z.string().nullish(),
   eyebrow: z.string().nullish(),
@@ -66,10 +91,79 @@ const pageSection = z.object({
     overlay: mediaOverlay.nullish(),
   }).nullish(),
   email: z.string().nullish(),
-  buttonHref: z.string().nullish(),
   primaryHref: z.string().nullish(),
   ...photo.shape,
   photos: z.array(photo.nullable()).nullish(),
+  marqueeItems: z.array(photo.extend({ text: z.string().nullish() }).nullable()).nullish(),
+  marqueeBlocks: z.array(photo.extend({
+    _template: z.enum(['text', 'icon', 'logo', 'divider']),
+    text: z.string().nullish(),
+    icon: z.string().nullish(),
+    primaryHref: z.string().nullish(),
+    color: z.string().nullish(),
+    size: z.number().nullish(),
+    mobileSize: z.number().nullish(),
+    length: z.number().nullish(),
+    thickness: z.number().nullish(),
+    rounded: z.boolean().nullish(),
+    layout: sectionLayout.nullish(),
+  }).nullable()).nullish(),
+  questions: z.array(z.object({
+    question: z.string().nullish(), answer: z.string().nullish(), hidden: z.boolean().nullish(),
+  }).nullable()).nullish(),
+  columns: z.array(contentCard.nullable()).nullish(),
+  rows: z.array(contentCard.nullable()).nullish(),
+  video: z.object({
+    url: z.string().nullish(), poster: z.string().nullish(), captions: z.string().nullish(),
+    title: z.string().nullish(), loop: z.boolean().nullish(),
+  }).nullish(),
+});
+
+const imageWithTextSection = pageSection.extend({
+  _template: z.literal('image'),
+  mobileImage: z.string().nullish(),
+  imageRatio: z.enum(['adapt', 'square', 'landscape', 'portrait']).nullish(),
+  layout: sectionLayout.extend({
+    alignment: z.enum(['left', 'center', 'right']).nullish(),
+  }).nullish(),
+});
+
+const contactSection = pageSection.extend({
+  _template: z.literal('contact'),
+  form: z.object({
+    showPhone: z.boolean().nullish(),
+    width: z.enum(['narrow', 'standard', 'full']).nullish(),
+    submitLabel: z.string().nullish(),
+    submitStyle: z.enum(['primary', 'secondary']).nullish(),
+  }).nullish(),
+});
+
+const featuredWorkSection = pageSection.extend({
+  _template: z.literal('work'),
+  layout: sectionLayout.extend({
+    projectLayout: z.enum(['grid', 'list']).nullish(),
+  }).nullish(),
+});
+
+const richTextBlock = z.object({
+  _template: z.enum(['eyebrow', 'heading', 'text', 'button']),
+  heading: z.string().nullish(),
+  text: z.string().nullish(),
+  label: z.string().nullish(),
+  href: z.string().nullish(),
+  buttonStyle: z.enum(['primary', 'secondary']).nullish(),
+  layout: sectionLayout.nullish(),
+  hidden: z.boolean().nullish(),
+});
+
+const richTextSection = pageSection.extend({
+  _template: z.literal('text'),
+  heading: z.string().nullish(),
+  blocks: z.array(richTextBlock.nullable()).nullish(),
+  layout: sectionLayout.extend({
+    direction: z.enum(['vertical', 'horizontal']).nullish(),
+    alignment: z.enum(['left', 'center', 'right']).nullish(),
+  }).nullish(),
 });
 
 const slideshowSection = z.object({
@@ -86,7 +180,7 @@ const slideshowSection = z.object({
     buttonLabel: z.string().nullish(),
     href: z.string().nullish(),
     linkSlide: z.boolean().nullish(),
-    typography: sectionLayout.pick({ headingSize: true, textSize: true, buttonTextSize: true }).nullish(),
+    typography: sectionTypography.nullish(),
     colors: z.object({
       heading: z.string().nullish(),
       text: z.string().nullish(),
@@ -116,12 +210,12 @@ const slideshowSection = z.object({
 });
 
 const sitePageSection = z.union([
-  pageSection, slideshowSection,
-  pageSection.extend({ _template: z.enum(['listing', 'posts']) }),
+  pageSection, imageWithTextSection, contactSection, featuredWorkSection, richTextSection, slideshowSection,
+  pageSection.extend({ _template: z.literal('listing') }),
 ]);
 
 const storySection = z.union([
-  pageSection, slideshowSection,
+  pageSection, imageWithTextSection, contactSection, featuredWorkSection, richTextSection, slideshowSection,
   z.object({ _template: z.literal('story'), layout: sectionLayout.nullish(), hidden: z.boolean().nullish() }),
 ]);
 

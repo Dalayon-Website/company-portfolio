@@ -1,0 +1,65 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import SectionPhoto from './SectionPhoto.astro';
+import type { PageSection } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { resolvePaletteColor } from '../lib/site-theme';
+
+interface Props {
+  section: PageSection;
+  first?: boolean;
+  row?: boolean;
+  placeholder?: boolean;
+  defaultTextFirst?: boolean;
+}
+
+const { section, first = false, row = false, placeholder = false, defaultTextFirst = false } = Astro.props;
+const Heading = row ? 'h3' : 'h2';
+const { layout, colors } = section;
+const hasImage = Boolean(sectionImagePath(section.image) || sectionImagePath(section.mobileImage));
+const textFirst = layout?.imagePosition ? ['right', 'stacked'].includes(layout.imagePosition) : defaultTextFirst;
+const label = section.buttonLabel?.trim();
+const href = section.primaryHref?.trim();
+const publishedPaths = label && href && isInternalSiteLink(href) ? (await getPublishedNavigation()).publishedPaths : undefined;
+const [button] = getVisibleLinks([{ label, href }], publishedPaths);
+const eyebrow = copyText(section.eyebrow);
+const heading = copyText(section.heading);
+const body = copyText(section.body);
+const supportingText = copyText(section.supportingText);
+const hasContent = Boolean(eyebrow || heading || body || supportingText || button);
+const split = (hasImage || placeholder) && (hasContent || placeholder) && layout?.mediaWidth !== 'full';
+const fields = textFirst ? ['content', 'image'] : ['image', 'content'];
+const styles = getSectionStyles(layout);
+const background = resolvePaletteColor(colors?.customBackground, colors?.background, 'transparent', true);
+if (background !== 'transparent') styles['--image-text-background'] = background;
+if (colors?.customText || (colors?.text && colors.text !== 'default')) {
+  styles['--image-text-color'] = resolvePaletteColor(colors.customText, colors.text, 'text');
+}
+---
+
+<section class="section page-section image-with-text" style={styles} data-tina-field={tinaField(section) || undefined}
+  data-split={split ? '' : undefined} data-text-first={textFirst ? '' : undefined} data-image-width={layout?.mediaWidth}
+  data-image-ratio={section.imageRatio && section.imageRatio !== 'adapt' ? section.imageRatio : undefined}
+  data-text-alignment={layout?.alignment} data-vertical-alignment={layout?.verticalPosition}
+  data-colored-background={background !== 'transparent' ? '' : undefined}>
+  {fields.map((field) => field === 'image'
+    ? (placeholder ? <div class="section-placeholder-media" aria-hidden="true"></div>
+      : <SectionPhoto photo={section} loading={first ? 'eager' : 'lazy'} />)
+    : (hasContent || placeholder) && (
+      <div class="image-with-text__content">
+        {placeholder && <Heading class="section-placeholder-text">Add row content</Heading>}
+        {eyebrow && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>}
+        {heading && <Heading data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>}
+        {body && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}
+        {supportingText && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}><RichCopy value={section.supportingText} /></div>}
+        {button && <a class:list={['button', { 'button-secondary': section.buttonStyle === 'secondary' }]} href={button.href}
+          data-tina-field={tinaField(section, 'buttonLabel') || undefined}>{button.label}</a>}
+      </div>
+    )
+  )}
+</section>

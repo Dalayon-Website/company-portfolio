@@ -22,8 +22,13 @@ export function useDisclosureState(states: Map<string, boolean>, key: string, in
 }
 
 export function Disclosure({ id, open, children }: { id: string; open: boolean; children: React.ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.inert = !open;
+  }, [open]);
+
   return (
-    <div id={id} className="dalayon-outline-disclosure" data-open={open} inert={!open} aria-hidden={!open}>
+    <div ref={panel} id={id} className="dalayon-outline-disclosure" data-open={open} aria-hidden={!open}>
       <div>{children}</div>
     </div>
   );
@@ -45,13 +50,19 @@ function blockKind(field: string) {
   if (field === 'photos') return 'Image';
   if (field === 'messages') return 'Announcement';
   if (field === 'slides') return 'Slide';
+  if (field === 'questions') return 'Question';
+  if (field === 'columns') return 'Column';
+  if (field === 'rows') return 'Row';
   return 'Link';
 }
 
 function blockLabel(field: AnyField, index: number, block: Item) {
-  if (field.templates) return text(block.heading) || field.templates[block._template ?? '']?.label || 'Block ' + (index + 1);
+  if (field.name === 'marqueeBlocks' && block._template === 'text') {
+    return text(block.text).slice(0, 60) || 'Text';
+  }
+  if (field.templates) return text(block.heading) || text(block.label) || field.templates[block._template ?? '']?.label || 'Block ' + (index + 1);
   if (field.name === 'slides') return text(block.heading) || text(block.alt) || 'Slide ' + (index + 1);
-  return text(block.label) || text(block.text) || text(block.caption) || text(block.alt) || blockKind(field.name) + ' ' + (index + 1);
+  return text(block.label) || text(block.heading) || text(block.question) || text(block.text) || text(block.caption) || text(block.alt) || blockKind(field.name) + ' ' + (index + 1);
 }
 
 export function outlineItemLabel(form: Form, path: string) {
@@ -73,6 +84,7 @@ export function outlineItemLabel(form: Form, path: string) {
 }
 
 export function showSectionField(section: Item, name: string) {
+  if (section._template === 'marquee' && name === 'marqueeItems') return false;
   if (section._template !== 'footer' || !['text', 'links', 'socialLinks'].includes(name)) return true;
   const value = section[name];
   return Array.isArray(value) ? value.length > 0 : Boolean(text(value));
@@ -254,7 +266,7 @@ function NestedList({ parent, parentPath, field, form, select, drag, publishedPa
   const id = useId();
   const path = parentPath + '.' + field.name;
   const templates: Record<string, SectionTemplate> | undefined = field.templates;
-  const [open, setOpen] = useDisclosureState(disclosures, form.id + ':' + path, Boolean(templates) || field.name === 'slides');
+  const [open, setOpen] = useDisclosureState(disclosures, form.id + ':' + path, Boolean(templates) || ['slides', 'questions', 'columns', 'rows'].includes(field.name));
   useEffect(() => {
     if (selectedPath?.startsWith(path + '.')) setOpen(true);
   }, [path, selectedPath, setOpen]);
@@ -401,7 +413,9 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
                 if (!section) return null;
                 const template = section._template ? templates[section._template] : undefined;
                 const title = template?.label ?? 'Section ' + (index + 1);
-                const summary = text(section.heading) || text(section.text);
+                const summary = section._template === 'text' && Array.isArray(section.blocks)
+                  ? text(items(section.blocks).find((block) => block?._template === 'heading' && !block?.hidden)?.heading)
+                  : text(section.heading) || text(section.text);
                 return (
                   <OutlineRow key={index} form={form} path="sections" index={index} count={sections.length}
                     label={title} subtitle={summary === title ? undefined : summary} select={select} drag={drag}

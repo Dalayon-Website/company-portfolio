@@ -3,6 +3,7 @@ import type { RichCopy } from './rich-copy';
 
 export type SectionPhotoData = {
   image?: string | null;
+  mobileImage?: string | null;
   alt?: string | null;
   caption?: RichCopy;
   hidden?: boolean | null;

@@ -36,6 +36,7 @@ export const sectionLayoutControls = {
   headingSize: {
     label: 'Heading size',
     property: '--section-heading-size',
+    mobile: 'mobileHeadingSize',
     choices: [
       ['small', 'Small', 'clamp(1.5rem, 4vw, 2rem)'],
       ['medium', 'Medium', 'clamp(1.875rem, 5vw, 3rem)'],
@@ -46,6 +47,7 @@ export const sectionLayoutControls = {
   textSize: {
     label: 'Text size',
     property: '--section-text-size',
+    mobile: 'mobileTextSize',
     choices: [
       ['small', 'Small', '0.875rem'],
       ['regular', 'Regular', '1rem'],
@@ -55,6 +57,7 @@ export const sectionLayoutControls = {
   buttonTextSize: {
     label: 'Button text size',
     property: '--section-button-text-size',
+    mobile: 'mobileButtonTextSize',
     choices: [
       ['small', 'Small', '0.875rem'],
       ['large', 'Large', '1.25rem'],
@@ -81,7 +84,11 @@ export const sectionLayoutControls = {
 } as const;
 
 type ControlName = keyof typeof sectionLayoutControls;
-export type SectionLayout = Partial<Record<ControlName | PaddingControl, string | null>> &
+type TypographyControl = Extract<(typeof sectionLayoutControls)[ControlName], { mobile: string }>;
+export const sectionTypographyNames = Object.entries(sectionLayoutControls).flatMap(([name, control]) =>
+  'mobile' in control ? [name, control.mobile] : []);
+
+export type SectionLayout = Partial<Record<ControlName | TypographyControl['mobile'] | PaddingControl, string | null>> &
   Partial<Record<`${PaddingControl}Pixels`, number | null>>;
 
 export function getSectionStyles(layout?: SectionLayout | null) {
@@ -89,9 +96,16 @@ export function getSectionStyles(layout?: SectionLayout | null) {
   if (!layout) return styles;
 
   for (const name of Object.keys(sectionLayoutControls) as ControlName[]) {
-    const { property, choices } = sectionLayoutControls[name];
-    const choice = choices.find(([value]) => value === layout[name]);
-    if (choice) styles[property] = choice[2];
+    const control = sectionLayoutControls[name];
+    const { property, choices } = control;
+    const desktop = choices.find(([value]) => value === layout[name]);
+    if ('mobile' in control) {
+      const mobile = choices.find(([value]) => value === layout[control.mobile]) ?? desktop;
+      if (desktop) styles[property + '-desktop'] = desktop[2];
+      if (mobile) styles[property + '-mobile'] = mobile[2];
+    } else if (desktop) {
+      styles[property] = desktop[2];
+    }
   }
 
   for (const name of sectionPaddingNames) {

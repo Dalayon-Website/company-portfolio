@@ -1,9 +1,4 @@
 ---
-import { readFile, realpath } from 'node:fs/promises';
-import { isAbsolute, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { publicDir } from 'astro:config/server';
-import { imageMetadata } from 'astro/assets/utils';
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
 import { parseCopy } from '../lib/markdown-copy';
@@ -11,6 +6,7 @@ import type { PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
 import { sectionImagePath } from '../lib/section-media';
+import { uploadAspectRatio } from '../lib/upload-image-metadata';
 import { isInternalSiteLink } from '../lib/site-links';
 import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
 import { isHexColor } from '../lib/site-theme';
@@ -70,23 +66,6 @@ const slides = (section.slides ?? []).flatMap((slide, index) => {
   }] : [];
 });
 
-async function uploadAspectRatio(image?: string) {
-  if (!image) return;
-  try {
-    const [uploads, file] = await Promise.all([
-      realpath(fileURLToPath(new URL('uploads/', publicDir))),
-      realpath(fileURLToPath(new URL(image.slice(1), publicDir))),
-    ]);
-    const path = relative(uploads, file);
-    if (!path || path === '..' || path.startsWith('..' + sep) || isAbsolute(path)) return;
-
-    const { width, height } = await imageMetadata(await readFile(file), image);
-    if (width > 0 && height > 0) return width / height;
-  } catch {
-    // An empty or missing upload uses the standard slide height.
-  }
-}
-
 const referenceSlide = layout?.slideHeight === 'adapt-first' ? slides.find(({ image }) => image) : undefined;
 const [desktopRatio, mobileRatio] = referenceSlide ? await Promise.all([
   uploadAspectRatio(referenceSlide.image),
@@ -106,8 +85,10 @@ const dots = multiple && (navigation === 'both' || navigation === 'dots');
 const counter = multiple && (navigation === 'counter' || navigation === 'arrows-counter');
 const seconds = Number(playback?.interval);
 const delay = multiple && playback?.autoRotate ? ([3, 4, 5, 6, 8, 10].includes(seconds) ? seconds : 5) * 1000 : undefined;
-const playPause = Boolean(delay && !playback?.hidePlayPause);
+const playPause = Boolean(delay);
+const hidePlayPauseForMouse = playPause && playback?.hidePlayPause;
 const pagination = dots || counter || playPause;
+const touchOnlyPagination = hidePlayPauseForMouse && !dots && !counter;
 ---
 
 {(slides.length > 0 || sectionField) && (
@@ -122,7 +103,9 @@ const pagination = dots || counter || playPause;
     data-slideshow-draggable={multiple && playback?.draggable !== false ? '' : undefined}
     data-slideshow-arrows={arrows ? playback?.arrowVisibility === 'always' ? 'always' : 'auto' : undefined}
     data-slideshow-controls-position={playback?.controlsPosition === 'below' ? 'below' : undefined}
-    data-slideshow-dots={dots ? '' : undefined} data-slideshow-pagination={pagination ? '' : undefined}
+    data-slideshow-dots={dots ? '' : undefined}
+    data-slideshow-hide-playback={hidePlayPauseForMouse ? '' : undefined}
+    data-slideshow-pagination={touchOnlyPagination ? 'touch' : pagination ? '' : undefined}
     role="region" aria-label="Slideshow" aria-roledescription={multiple ? 'carousel' : undefined}>
     <div class="slideshow__stage">
       <div class="slideshow__viewport" data-slideshow-viewport>

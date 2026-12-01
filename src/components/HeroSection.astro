@@ -6,6 +6,7 @@ import { getHeroImagePosition, type PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
 import { sectionImagePath } from '../lib/section-media';
+import { uploadAspectRatio } from '../lib/upload-image-metadata';
 import { isInternalSiteLink } from '../lib/site-links';
 import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
 import { isHexColor, resolvePaletteColor } from '../lib/site-theme';
@@ -13,10 +14,11 @@ import { isHexColor, resolvePaletteColor } from '../lib/site-theme';
 interface Props {
   section: PageSection;
   heading: 'h1' | 'h2';
+  hideHeading?: boolean;
   first?: boolean;
 }
 
-const { section, heading: Heading, first = false } = Astro.props;
+const { section, heading: Heading, hideHeading = false, first = false } = Astro.props;
 const { layout, media, colors, buttons } = section;
 const desktopImage = sectionImagePath(media?.image);
 const mobileImage = sectionImagePath(media?.mobileImage);
@@ -26,7 +28,13 @@ const mediaField = tinaField(media, desktopImage ? 'image' : 'mobileImage') || u
 const ratios: Record<string, string> = { landscape: '4 / 3', wide: '16 / 9', square: '1 / 1', portrait: '4 / 5' };
 const position = image && getHeroImagePosition(layout?.imagePosition);
 const banner = position === 'banner';
-const screenHeight = banner && first && layout?.minimumHeight === 'full';
+const bannerHeight = banner ? layout?.minimumHeight : undefined;
+const screenHeight = first && bannerHeight === 'full';
+const [imageRatio, mobileRatio] = bannerHeight === 'adapt' ? await Promise.all([
+  uploadAspectRatio(image),
+  desktopImage && mobileImage !== desktopImage ? uploadAspectRatio(mobileImage) : undefined,
+]) : [];
+const bannerRatio = imageRatio ?? mobileRatio;
 const { overlay } = colors ?? {};
 const overlayMode = banner && (overlay?.mode === 'solid' || overlay?.mode === 'gradient') ? overlay.mode : undefined;
 const overlayColor = overlay?.color;
@@ -38,6 +46,10 @@ const styles = {
   '--hero-background': resolvePaletteColor(colors?.customBackground, colors?.background, 'background'),
   '--hero-text': resolvePaletteColor(colors?.customText, colors?.text, 'text'),
   '--hero-image-ratio': ratios[media?.ratio ?? 'landscape'] ?? ratios.landscape,
+  ...(bannerRatio && {
+    '--hero-banner-desktop-ratio': bannerRatio,
+    '--hero-banner-mobile-ratio': mobileRatio ?? bannerRatio,
+  }),
   ...(overlayMode && {
     '--hero-overlay-color': overlayColor && isHexColor(overlayColor) ? overlayColor : '#000000',
     '--hero-overlay-opacity': opacity,
@@ -62,7 +74,7 @@ const [secondaryLink] = getVisibleLinks([secondary], publishedPaths);
   'hero--centered': (banner ? layout?.horizontalPosition : layout?.alignment) === 'center',
   'hero--banner': banner,
 }]} style={styles} data-tina-field={sectionField}
-  data-hero-height={banner ? layout?.minimumHeight : undefined}
+  data-hero-height={bannerHeight === 'adapt' && !bannerRatio ? 'auto' : bannerHeight}
   data-hero-horizontal={banner ? layout?.horizontalPosition : undefined}
   data-hero-vertical={banner ? layout?.verticalPosition : undefined}
   data-hero-overlay={overlayMode}
@@ -72,7 +84,7 @@ const [secondaryLink] = getVisibleLinks([secondary], publishedPaths);
       {copyText(section.eyebrow) && (
         <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>
       )}
-      <Heading class="hero__heading" data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
+      <Heading class:list={['hero__heading', { 'visually-hidden': hideHeading }]} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
       {copyText(section.body) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}
       {copyText(section.supportingText) && (
         <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}><RichCopy value={section.supportingText} /></div>

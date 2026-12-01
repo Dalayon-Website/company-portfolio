@@ -1,6 +1,7 @@
 ---
 import '../styles/site-fonts.css';
 import '../styles/site.css';
+import '../styles/additional-sections.css';
 import announcementScript from '../scripts/announcement-rotation.js?url&no-inline';
 import heroScreenHeightScript from '../scripts/hero-screen-height.js?url&no-inline';
 import SiteChrome from '../components/SiteChrome.astro';
@@ -47,6 +48,12 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
       if (document.documentElement.hasAttribute('data-editor-preview') ||
         document.querySelector('site-slideshow[data-slideshow-multiple]')) {
         void import('../scripts/slideshow.js');
+      }
+      if (document.documentElement.hasAttribute('data-editor-preview') || document.querySelector('blog-post-carousel')) {
+        void import('../scripts/blog-carousel.js');
+      }
+      if (document.documentElement.hasAttribute('data-editor-preview') || document.querySelector('site-marquee')) {
+        void import('../scripts/marquee.js');
       }
     </script>
   </head>

@@ -1,18 +1,25 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import AdditionalSectionContent from './AdditionalSectionContent.astro';
+import BlogPostsSection from './BlogPostsSection.astro';
+import ContactFormSection from './ContactFormSection.astro';
 import ContentList from './ContentList.astro';
 import HeroSection from './HeroSection.astro';
+import ImageWithTextSection from './ImageWithTextSection.astro';
+import MarqueeStrip from './MarqueeStrip.astro';
 import RichCopy from './RichCopy.astro';
+import RichTextSection from './RichTextSection.astro';
 import SectionPhoto from './SectionPhoto.astro';
 import SlideshowSection from './SlideshowSection.astro';
 import { getProjects, projectPath } from '../lib/projects';
+import { marqueeDefaultWidth } from '../lib/marquee';
 import { blogPostPath, getBlogPosts } from '../lib/blogs';
-import { getSectionType, type PageTemplate } from '../lib/page-sections';
+import { getSectionType, isFeaturedProjectLimit, type PageTemplate } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
-import { isExternalSiteLink, isInternalSiteLink } from '../lib/site-links';
 import { sectionImagePath, type SectionPhotoData } from '../lib/section-media';
 import { siteSettings } from '../lib/site-settings';
+import { resolvePaletteColor } from '../lib/site-theme';
 
 interface Props {
   data: PageTemplate;
@@ -25,6 +32,8 @@ const sections = (data.sections ?? []).flatMap((section, sectionIndex) => {
   if (!section || section.hidden) return [];
   return [{ section, sectionIndex, type: getSectionType(section) }];
 });
+const firstContactIndex = sections.findIndex(({ type }) => type === 'contact');
+const firstNewsletterIndex = sections.findIndex(({ type }) => type === 'newsletter');
 const storyIndex = Astro.slots.has('story') ? sections.findIndex(({ type }) => type === 'story') : -1;
 const titleIndex = storyIndex >= 0 ? storyIndex : sections.findIndex(({ type }) => type === 'hero' || type === 'listing' || type === 'posts');
 const [projects, posts] = await Promise.all([
@@ -44,6 +53,15 @@ const emptyProjects = 'Case studies will appear here as they are published.';
 ) : <h1 class="visually-hidden">{data.title ?? 'DALAYON'}</h1>)}
 {sections.map(({ section, type, sectionIndex }, index) => {
   const styles = getSectionStyles(section.layout);
+  const extra = ['marquee', 'newsletter', 'posts', 'video', 'faq', 'multicolumn', 'multirow'].includes(type ?? '');
+  if (extra) {
+    const { colors } = section;
+    const background = resolvePaletteColor(colors?.customBackground, colors?.background, 'transparent', true);
+    if (background !== 'transparent') styles['--additional-background'] = background;
+    if (colors?.customText || (colors?.text && colors.text !== 'default')) {
+      styles['--additional-text'] = resolvePaletteColor(colors?.customText, colors?.text, 'text');
+    }
+  }
   if (type === 'story') return index === storyIndex && (
     <section class="section page-section project-story" style={styles} data-tina-field={tinaField(section) || undefined}>
       <slot name="story" />
@@ -51,40 +69,49 @@ const emptyProjects = 'Case studies will appear here as they are published.';
   );
 
   const Heading = index === titleIndex ? 'h1' : 'h2';
-  if (type === 'hero') return <HeroSection section={section} heading={Heading} first={index === 0} />;
+  const hideHeading = Heading === 'h1' && data.hideTitle === true;
+  if (type === 'hero') return <HeroSection section={section} heading={Heading} hideHeading={hideHeading} first={index === 0} />;
   if (type === 'slideshow') return <SlideshowSection section={section} sectionIndex={sectionIndex} first={index === 0} />;
+  if (type === 'text') return <RichTextSection section={section} />;
+  if (type === 'image') return <ImageWithTextSection section={section} first={index === 0} />;
+  if (type === 'contact') {
+    return <ContactFormSection section={section} sectionIndex={sectionIndex} primary={index === firstContactIndex} inquiryEmail={inquiryEmail} />;
+  }
 
-  const email = section.email?.trim() || inquiryEmail?.trim();
-  const href = section.buttonHref?.trim();
+  const hideMarqueeHeading = type === 'marquee' && section.layout?.showMarqueeHeading !== true;
+  const { projectLayout, desktopColumns, mobileColumns, projectLimit } = section.layout ?? {};
+  const featuredLimit = isFeaturedProjectLimit(projectLimit) ? projectLimit : undefined;
   const photos = (section.photos ?? []).filter((photo): photo is SectionPhotoData => Boolean(photo && !photo.hidden && sectionImagePath(photo.image)));
-  const buttonClass = ['button', { 'button-secondary': section.buttonStyle === 'secondary' }];
   return (
     <section
       class:list={['section', 'page-section', {
-        'section-cta': type === 'cta',
+        'additional-section': extra,
+        'additional-section--colored': styles['--additional-background'],
+        'newsletter-section': type === 'newsletter',
+        'marquee-section--edge': type === 'marquee' && (section.layout?.sectionWidth || marqueeDefaultWidth) === marqueeDefaultWidth,
         'section-with-gap': styles['--section-gap'],
       }]}
       style={styles}
       data-tina-field={tinaField(section) || undefined}
     >
       {copyText(section.eyebrow) && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>}
-      <Heading class:list={[{ 'visually-hidden': (type === 'listing' || type === 'posts') && index === titleIndex && data.hideTitle }]} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
+      <Heading class:list={{ 'visually-hidden': hideHeading || hideMarqueeHeading }} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
       {copyText(section.body) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}
       {copyText(section.supportingText) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}><RichCopy value={section.supportingText} /></div>}
-      {type === 'image' && <SectionPhoto photo={section} />}
       {type === 'gallery' && photos.length > 0 && (
         <div class="section-gallery" data-tina-field={tinaField(section, 'photos') || undefined}>
           {photos.map((photo) => <SectionPhoto photo={photo} block />)}
         </div>
       )}
-      {type === 'cta' && href && (isInternalSiteLink(href) || isExternalSiteLink(href)) && section.buttonLabel?.trim() && (
-        <a class:list={buttonClass} href={href} data-tina-field={tinaField(section, 'buttonLabel') || undefined}>{section.buttonLabel}</a>
+      {type === 'work' && (
+        <ContentList entries={featured.slice(0, featuredLimit)} emptyMessage={emptyProjects}
+          layout={projectLayout === 'list' ? 'list' : 'grid'} desktopColumns={desktopColumns} mobileColumns={mobileColumns} />
       )}
-      {type === 'work' && <ContentList entries={featured} emptyMessage={emptyProjects} />}
       {type === 'listing' && <ContentList entries={projectLinks} emptyMessage={emptyProjects} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
-      {type === 'posts' && <ContentList entries={postLinks} emptyMessage="No blog posts yet." heading={Heading === 'h1' ? 'h2' : 'h3'} />}
-      {type === 'contact' && email && (
-        <a href={`mailto:${email}`} data-tina-field={tinaField(section, 'email') || undefined}>{email}</a>
+      {type === 'posts' && <BlogPostsSection section={section} entries={postLinks} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
+      {type === 'marquee' && <MarqueeStrip section={section} />}
+      {extra && type !== 'posts' && type !== 'marquee' && (
+        <AdditionalSectionContent type={type} section={section} sectionIndex={sectionIndex} primary={index === firstNewsletterIndex} />
       )}
     </section>
   );

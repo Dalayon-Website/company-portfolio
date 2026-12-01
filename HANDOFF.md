@@ -31,7 +31,7 @@ Paths below are relative to the repository root.
 | --- | --- |
 | `src/pages/index.astro` | Homepage entry point |
 | `src/layouts/Layout.astro` and `src/styles/site.css` | Shared layout and styling |
-| `src/components/HomeSections.astro` | Renders Hero, Featured Work, Capabilities, Contact, and Text |
+| `src/components/HomeSections.astro` | Renders page templates, including Hero, Featured work, Rich text, and Contact form |
 | `src/content/pages/home.json` | Homepage copy and section order |
 | `src/content/settings/site.json` | Brand, global appearance, and default inquiry email |
 | `src/content/header/` and `src/content/footer/` | Shared Header and Footer sections and links |
@@ -50,7 +50,7 @@ Open **Global Settings** to manage branding, colors, typography, page content wi
 
 Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Open the saved **About** draft for an example. Turn off **Draft** after approval and select **Show in main navigation** to make the link appear in the site header.
 
-Open **Case studies** to edit the example draft or add a real project. Keep **Draft** enabled during review. Turn it off after approval to include the project in the production site. **Show under Featured work** also puts it in the homepage’s Featured Work section when that section is present. The Contact section shows an email link once an inquiry address is entered.
+Open **Case studies** to edit the example draft or add a real project. Keep **Draft** enabled during review. Turn it off after approval to include the project in the production site. **Show under Featured work** also puts it in the homepage’s Featured Work section when that section is present. The Contact form submits through Netlify Forms and can show a separate inquiry email link. Enable form detection before deployment and confirm that a test message reaches the Netlify Forms dashboard.
 
 Open **Pages → Work** or **Pages → Blog** to edit the index. Use **Blogs** for individual posts. Global SEO defaults live under **Global Settings → SEO**. Use **Page settings → SEO** for individual pages, case studies, and posts.
 
@@ -144,4 +144,5 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 - [ ] Add one approved case study with a cover image, useful alt text, and the project outcome. Check its card, detail page, and mobile layout.
 - [ ] Review the working tree, run the type check and production build, then commit and push the approved changes.
 - [ ] Rebuild with the intended Netlify origin, then test the sitemap and the visitor path from the homepage through the case study to Contact in the next hosted preview.
+- [ ] Enable form detection on the intended Netlify project before deploying. After deployment, confirm a test inquiry appears under **Forms → contact**. If email copies are needed, verify delivery to DALAYON’s chosen inbox.
 - [ ] If DALAYON staff need browser access from their own computers, set up authenticated hosted editing and verify how a saved edit reaches GitHub and triggers a new build.

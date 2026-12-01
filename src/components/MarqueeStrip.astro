@@ -1,0 +1,89 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import { getMarqueeIcon } from '../lib/marquee';
+import { legacyMarqueeBlocks, type PageSection } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { getSiteName, siteSettings } from '../lib/site-settings';
+import { isHexColor } from '../lib/site-theme';
+
+interface Props {
+  section: PageSection;
+}
+
+const { section } = Astro.props;
+const { layout } = section;
+const siteName = getSiteName(siteSettings);
+const staticLogo = sectionImagePath(siteSettings.brand?.logo);
+const blocks = (section.marqueeBlocks ?? legacyMarqueeBlocks(section)).flatMap((block, index) => {
+  if (!block || block.hidden) return [];
+  const kind = block._template ?? block.__typename?.match(/Blocks(Text|Icon|Logo|Divider)$/)?.[1].toLowerCase();
+  const image = sectionImagePath(block.image) ?? (kind === 'logo' ? staticLogo : undefined);
+  const icon = getMarqueeIcon(block.icon ?? 'sparkle');
+  if (
+    (kind === 'text' && copyText(block.text)) ||
+    (kind === 'icon' && (image || icon)) ||
+    kind === 'logo' || kind === 'divider'
+  ) return [{ block, kind, image, icon, index }];
+  return [];
+});
+const paths = blocks.some(({ kind, block }) => kind === 'icon' && isInternalSiteLink(block.primaryHref?.trim() ?? ''))
+  ? (await getPublishedNavigation()).publishedPaths : undefined;
+
+function pixels(value: number | null | undefined, min: number, max: number) {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(min, Math.min(max, value)) + 'px';
+}
+---
+
+{blocks.length ? (
+  <site-marquee class="marquee-strip" data-speed={layout?.marqueeSpeed} data-direction={layout?.marqueeDirection}
+    style={{ '--marquee-gap': pixels(layout?.marqueeGap, 0, 100) }}>
+    <div class="marquee-strip__window">
+      <div class="marquee-strip__track">
+        <div class="marquee-strip__sequence">
+          <ul class="marquee-strip__items" role="list">
+            {blocks.map(({ block, kind, image, icon, index }) => {
+              const label = block.alt?.trim();
+              const href = kind === 'icon' ? block.primaryHref?.trim() : undefined;
+              const linkLabel = label || icon?.label || 'Icon';
+              const link = href && getVisibleLinks([{ href, label: linkLabel }], paths).length ? href : undefined;
+              const Icon = link ? 'a' : 'span';
+              return (
+                <li class="marquee-strip__item" data-kind={kind}
+                  style={{
+                    ...(kind === 'text' ? getSectionStyles(block.layout) : {}),
+                    '--marquee-size': kind === 'logo' ? pixels(block.size, 16, 160) : pixels(block.size, 12, 200),
+                    '--marquee-mobile-size': pixels(block.mobileSize, 16, 160),
+                    '--marquee-divider-length': pixels(block.length, 8, 160),
+                    '--marquee-divider-thickness': pixels(block.thickness, 0.5, 5),
+                    '--marquee-block-color': isHexColor(block.color) ? block.color : undefined,
+                  }}
+                  data-tina-field={tinaField(section, 'marqueeBlocks', index) || undefined}
+                >
+                  {kind === 'text' && <span class="marquee-strip__text"><RichCopy value={block.text} inline links={false} /></span>}
+                  {kind === 'icon' && (
+                    <Icon class="marquee-strip__icon" href={link} aria-label={link ? linkLabel : undefined}>
+                      {image ? <img src={image} alt={link ? '' : label ?? ''} decoding="async" /> : (
+                        <span aria-hidden={link || !label ? 'true' : undefined} aria-label={!link ? label : undefined}
+                          role={!link && label ? 'img' : undefined}>{icon?.symbol}</span>
+                      )}
+                    </Icon>
+                  )}
+                  {kind === 'logo' && (
+                    image ? <img class="marquee-strip__logo" src={image} alt={label || siteName} decoding="async" />
+                      : <span class="marquee-strip__logo marquee-strip__logo--text">{siteName}</span>
+                  )}
+                  {kind === 'divider' && <span class="marquee-strip__divider" data-rounded={block.rounded || undefined} aria-hidden="true" />}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </site-marquee>
+) : tinaField(section) && <p>Add a marquee block.</p>}

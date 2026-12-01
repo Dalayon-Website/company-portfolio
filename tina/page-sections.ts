@@ -1,8 +1,10 @@
 import type { Collection, Template, TinaField } from 'tinacms';
-import { getHeroImagePosition } from '../src/lib/page-sections';
+import { getHeroImagePosition, isFeaturedProjectLimit } from '../src/lib/page-sections';
 import { copyText } from '../src/lib/rich-copy';
-import { sectionLayoutControls, sectionPaddingControls, sectionPaddingNames, sectionPaddingPresets } from '../src/lib/section-layout';
+import { sectionLayoutControls, sectionPaddingControls, sectionPaddingNames, sectionPaddingPresets, sectionTypographyNames } from '../src/lib/section-layout';
 import { isExternalSiteLink, isInternalSiteLink } from '../src/lib/site-links';
+import { getVideoSource, videoCaptionPath } from '../src/lib/video-media';
+import { marqueeDefaultWidth, marqueeIcons } from '../src/lib/marquee';
 import { LinkDestination } from './link-destination';
 import { copyDefault, richCopyField } from './rich-copy';
 import { colorField, paletteOptions } from './site-settings';
@@ -40,19 +42,30 @@ export function layoutField(include: (name: string) => boolean, paddingDefault: 
     name: 'layout',
     label: 'Layout',
     fields: [
-      ...Object.entries(sectionLayoutControls).filter(([name]) => include(name)).map(([name, control]): TinaField => ({
-        type: 'string',
-        name,
-        label: name === 'sectionWidth' ? 'Width' : control.label,
-        options: [
-          {
-            value: 'default',
-            label: name === 'sectionWidth' ? 'Page' : ['headingSize', 'textSize'].includes(name) ? 'Use global default' : 'Default',
-          },
-          ...control.choices.map(([value, label]) => ({ value, label })),
-        ],
-        ui: { format: (value) => value || 'default' },
-      })),
+      ...Object.entries(sectionLayoutControls).filter(([name]) => include(name)).flatMap(([name, control]): TinaField[] => {
+        const choices = control.choices.map(([value, label]) => ({ value, label }));
+        const desktop: TinaField = {
+          type: 'string',
+          name,
+          label: name === 'sectionWidth' ? 'Width' : control.label,
+          options: [
+            {
+              value: 'default',
+              label: name === 'sectionWidth' ? 'Page' : ['headingSize', 'textSize'].includes(name) ? 'Use global default' : 'Default',
+            },
+            ...choices,
+          ],
+          ui: { format: (value) => value || 'default' },
+        };
+        if (!('mobile' in control)) return [desktop];
+        return [desktop, {
+          type: 'string',
+          name: control.mobile,
+          label: 'Mobile ' + control.label.toLowerCase(),
+          options: [{ value: 'default', label: 'Same as desktop' }, ...choices],
+          ui: { format: (value) => value || 'default' },
+        }];
+      }),
       ...sectionPaddingNames.flatMap((name): TinaField[] => {
         const { label, desktop } = sectionPaddingControls[name];
         if (!include(desktop)) return [];
@@ -170,9 +183,10 @@ const hero: Template = {
         },
         {
           type: 'string', name: 'minimumHeight', label: 'Height',
-          description: 'Auto follows the content. The other sizes give the banner a minimum and let longer content expand it.',
+          description: 'Auto follows the content. Adapt to image uses the selected desktop or mobile image proportions. Longer content can expand the banner.',
           options: [
             { value: 'auto', label: 'Auto' },
+            { value: 'adapt', label: 'Adapt to image' },
             { value: 'short', label: 'Short' },
             { value: 'medium', label: 'Medium' },
             { value: 'tall', label: 'Tall' },
@@ -220,8 +234,9 @@ const hero: Template = {
   ],
 };
 
-const slideshowLayout = layoutField((name) => ['sectionWidth', 'topSpacing', 'bottomSpacing'].includes(name), 'none');
-const slideTypography = layoutField((name) => ['headingSize', 'textSize', 'buttonTextSize'].includes(name));
+const slideshowLayout = layoutField((name) =>
+  sectionTypographyNames.includes(name) || ['sectionWidth', 'topSpacing', 'bottomSpacing'].includes(name), 'none');
+const slideTypography = layoutField((name) => sectionTypographyNames.includes(name));
 const slideshow: Template = {
   name: 'slideshow',
   label: 'Slideshow',
@@ -341,8 +356,8 @@ const slideshow: Template = {
           ui: { format: (value) => value || '5' },
         },
         {
-          type: 'boolean', name: 'hidePlayPause', label: 'Hide Play/Pause button',
-          description: 'Keeps slides rotating without showing the playback button.',
+          type: 'boolean', name: 'hidePlayPause', label: 'Hide Play/Pause for mouse',
+          description: 'Keeps the playback button visible on touch screens.',
         },
         {
           type: 'string', name: 'controlsPosition', label: 'Controls placement',
@@ -369,12 +384,373 @@ const slideshow: Template = {
   ],
 };
 
+const richTextLayout = layoutField((name) =>
+  sectionTypographyNames.includes(name) || ['sectionWidth', 'contentGap', 'topSpacing', 'bottomSpacing'].includes(name));
+
+const richText: Template = {
+  name: 'text',
+  label: 'Rich text',
+  ui: {
+    defaultItem: {
+      heading: copyDefault('Rich text'),
+      blocks: [
+        { _template: 'heading', heading: copyDefault('Heading') },
+        { _template: 'text', text: copyDefault('Add your text here.') },
+        { _template: 'button', label: 'View our work', href: '/work/' },
+      ],
+      layout: { direction: 'vertical', alignment: 'center', contentGap: 'regular' },
+    },
+  },
+  fields: [
+    {
+      type: 'object', name: 'blocks', label: 'Blocks', list: true,
+      templates: [
+        {
+          name: 'heading', label: 'Heading', ui: { defaultItem: { heading: copyDefault('Heading') } },
+          fields: [sectionHeading, layoutField((name) => name === 'headingSize'), hiddenField],
+        },
+        {
+          name: 'text', label: 'Text', ui: { defaultItem: { text: copyDefault('Add your text here.') } },
+          fields: [richCopyField('text', 'Text'), layoutField((name) => name === 'textSize'), hiddenField],
+        },
+        {
+          name: 'button', label: 'Button', ui: { defaultItem: { label: 'Button' } },
+          fields: [
+            { type: 'string', name: 'label', label: 'Label' },
+            buttonDestination('href', 'Link', 'Choose a published page or enter a site path or HTTPS address.'),
+            buttonStyleField,
+            layoutField((name) => name === 'buttonTextSize'),
+            hiddenField,
+          ],
+        },
+        {
+          name: 'eyebrow', label: 'Eyebrow', ui: { defaultItem: { text: copyDefault('Eyebrow') } },
+          fields: [richCopyField('text', 'Text', 'heading'), hiddenField],
+        },
+      ],
+    },
+    {
+      ...richTextLayout,
+      fields: [
+        {
+          type: 'string', name: 'direction', label: 'Direction',
+          description: 'Horizontal blocks stack on mobile.',
+          options: [{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }],
+          ui: { format: (value) => value || 'vertical' },
+        },
+        {
+          type: 'string', name: 'alignment', label: 'Alignment',
+          options: [
+            { value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' },
+          ],
+          ui: { format: (value) => value || 'left' },
+        },
+        ...richTextLayout.fields,
+      ],
+    },
+    {
+      type: 'object', name: 'colors', label: 'Appearance',
+      fields: [
+        { type: 'string', name: 'background', label: 'Background color', options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions] },
+        colorField('customBackground', 'Custom background color'),
+        { type: 'string', name: 'text', label: 'Text color', options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions] },
+        colorField('customText', 'Custom text color'),
+      ],
+    },
+    ...[sectionHeading, richCopyField('body', 'Text'), eyebrowField, supportingTextField].map((field): TinaField => ({
+      ...field, ui: { component: 'hidden' },
+    })),
+    hiddenField,
+  ],
+};
+
+const imageTextLayout = layoutField((name) => name !== 'mediaWidth');
+
+const imageWithText: Template = {
+  name: 'image',
+  label: 'Image with text',
+  ui: { defaultItem: { heading: copyDefault('Image with text'), imageRatio: 'square' } },
+  fields: [
+    ...photoFields,
+    { type: 'image', name: 'mobileImage', label: 'Mobile image', description: 'Optional. Uses the desktop image when left blank.' },
+    {
+      type: 'string', name: 'imageRatio', label: 'Aspect ratio',
+      options: [
+        { value: 'adapt', label: 'Adapt to image' },
+        { value: 'square', label: 'Square' },
+        { value: 'landscape', label: 'Landscape' },
+        { value: 'portrait', label: 'Portrait' },
+      ],
+      ui: { format: (value) => value || 'adapt' },
+    },
+    sectionHeading,
+    eyebrowField,
+    richCopyField('body', 'Text'),
+    supportingTextField,
+    { type: 'string', name: 'buttonLabel', label: 'Label', description: 'Leave blank to hide the button.' },
+    buttonDestination('primaryHref', 'Link', 'Choose a published page or enter a site path or HTTPS address.'),
+    buttonStyleField,
+    {
+      ...imageTextLayout,
+      fields: [
+        {
+          type: 'string', name: 'imagePosition', label: 'Image placement',
+          options: [{ value: 'left', label: 'Image first' }, { value: 'right', label: 'Text first' }],
+          description: 'Sets the left-to-right order on desktop and the top-to-bottom order on mobile.',
+          ui: { format: (value) => value === 'right' || value === 'stacked' ? 'right' : 'left' },
+        },
+        {
+          type: 'string', name: 'mediaWidth', label: 'Image width',
+          options: [
+            { value: 'third', label: 'One third' },
+            { value: 'half', label: 'Half' },
+            { value: 'threeQuarters', label: 'Three quarters' },
+            { value: 'full', label: 'Full width (stacked)' },
+          ],
+          ui: { format: (value) => !value || value === 'default' ? 'half' : value },
+        },
+        {
+          type: 'string', name: 'alignment', label: 'Text alignment',
+          options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }],
+          ui: { format: (value) => value || 'left' },
+        },
+        {
+          type: 'string', name: 'verticalPosition', label: 'Vertical alignment',
+          options: [{ value: 'top', label: 'Top' }, { value: 'center', label: 'Center' }, { value: 'bottom', label: 'Bottom' }],
+          ui: { format: (value) => value || 'center' },
+        },
+        ...imageTextLayout.fields,
+      ],
+    },
+    {
+      type: 'object', name: 'colors', label: 'Appearance',
+      fields: [
+        { type: 'string', name: 'background', label: 'Background color', options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions] },
+        colorField('customBackground', 'Custom background color'),
+        { type: 'string', name: 'text', label: 'Text color', options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions] },
+        colorField('customText', 'Custom text color'),
+      ],
+    },
+    hiddenField,
+  ],
+};
+
+const featuredColumnOptions = [
+  { value: 'auto', label: 'Automatic' },
+  ...[1, 2, 3, 4].map((columns) => ({ value: String(columns), label: String(columns) })),
+];
+
+const featuredWorkLayoutFields: TinaField[] = [
+  {
+    type: 'string', name: 'projectLayout', label: 'Layout',
+    options: [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }],
+    ui: { format: (value) => value || 'grid' },
+  },
+  {
+    type: 'string', name: 'desktopColumns', label: 'Desktop columns',
+    options: featuredColumnOptions,
+    ui: { format: (value) => value || 'auto' },
+  },
+  {
+    type: 'string', name: 'mobileColumns', label: 'Mobile columns',
+    options: featuredColumnOptions.slice(0, 3),
+    ui: { format: (value) => value || 'auto' },
+  },
+  {
+    type: 'number', name: 'projectLimit', label: 'Projects to show',
+    description: 'Leave blank to show all featured case studies.',
+    ui: {
+      validate: (value: unknown) => value == null || value === '' || isFeaturedProjectLimit(value)
+        ? undefined : 'Enter a positive whole number.',
+    },
+  },
+];
+
+function displayChoice(name: string, label: string, choices: Record<string, string>, fallback: string): TinaField {
+  return {
+    type: 'string', name, label,
+    options: Object.entries(choices).map(([value, label]) => ({ value, label })),
+    ui: { format: (value) => value || fallback },
+  };
+}
+
+const cardFields: TinaField[] = [
+  { type: 'image', name: 'image', label: 'Image' },
+  { type: 'image', name: 'mobileImage', label: 'Mobile image' },
+  { type: 'string', name: 'alt', label: 'Alt text' },
+  richCopyField('heading', 'Heading', 'heading'),
+  richCopyField('body', 'Text'),
+  { type: 'string', name: 'buttonLabel', label: 'Label' },
+  buttonDestination('primaryHref', 'Link', 'Choose a published page or enter a site path or HTTPS address.'),
+  buttonStyleField,
+  hiddenField,
+];
+
+const appearance: TinaField = {
+  type: 'object', name: 'colors', label: 'Appearance',
+  fields: [
+    { type: 'string', name: 'background', label: 'Background color', options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions] },
+    colorField('customBackground', 'Custom background color'),
+    { type: 'string', name: 'text', label: 'Text color', options: [{ value: 'default', label: 'Use global default' }, ...paletteOptions] },
+    colorField('customText', 'Custom text color'),
+  ],
+};
+
+const responsiveColumns = featuredWorkLayoutFields.filter(({ name }) => name === 'desktopColumns' || name === 'mobileColumns');
+
+function extraSection(name: string, label: string, fields: TinaField[], controls: TinaField[] = [], options: {
+  initial?: Record<string, unknown>; buttons?: boolean; heading?: string; itemGap?: boolean;
+} = {}): Template {
+  const layout = layoutField((name) => name !== 'mediaWidth' && !controls.some((field) => field.name === name) &&
+    (name !== 'buttonTextSize' || options.buttons === true) && (name !== 'contentGap' || options.itemGap !== true));
+  return {
+    name, label,
+    ui: { defaultItem: { heading: copyDefault(options.heading ?? label), ...options.initial } },
+    fields: [
+      ...fields, sectionHeading, richCopyField('body', 'Text'), eyebrowField, supportingTextField,
+      { ...layout, fields: [...controls, ...layout.fields] }, appearance, hiddenField,
+    ],
+  };
+}
+
+function marqueeNumber(name: string, label: string, min: number, max: number, description?: string): TinaField {
+  return {
+    type: 'number', name, label, description,
+    ui: {
+      validate: (value: unknown) => value == null || value === '' ||
+        (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max)
+        ? undefined : 'Enter a value from ' + min + ' to ' + max + '.',
+    },
+  };
+}
+
+const marqueeImage: TinaField[] = [
+  { type: 'image', name: 'image', label: 'Custom image' },
+  { type: 'string', name: 'alt', label: 'Alt text' },
+];
+
+const additionalSections: Template[] = [
+  extraSection('marquee', 'Marquee', [
+    {
+      type: 'object', name: 'marqueeBlocks', label: 'Blocks', list: true,
+      templates: [
+        {
+          name: 'text', label: 'Text', ui: { defaultItem: { text: copyDefault('Add marquee text') } },
+          fields: [richCopyField('text', 'Text', 'heading'), layoutField((name) => name === 'textSize'), hiddenField],
+        },
+        {
+          name: 'icon', label: 'Icon', ui: { defaultItem: { icon: 'sparkle', size: 24 } },
+          fields: [
+            displayChoice('icon', 'Icon', {
+              none: 'None',
+              ...Object.fromEntries(Object.entries(marqueeIcons).map(([key, icon]) => [key, icon.label])),
+            }, 'sparkle'),
+            ...marqueeImage,
+            marqueeNumber('size', 'Size (px)', 12, 200),
+            colorField('color', 'Icon color'),
+            buttonDestination('primaryHref', 'Link', 'Optional. Choose a published page or enter a site path or HTTPS address.'),
+            hiddenField,
+          ],
+        },
+        {
+          name: 'logo', label: 'Logo', ui: { defaultItem: { size: 48 } },
+          fields: [
+            { ...marqueeImage[0], description: 'Leave blank to use the logo or site name from Global Settings.' },
+            marqueeImage[1],
+            marqueeNumber('size', 'Desktop height (px)', 16, 160),
+            marqueeNumber('mobileSize', 'Mobile height (px)', 16, 160, 'Leave blank to use the desktop height.'),
+            hiddenField,
+          ],
+        },
+        {
+          name: 'divider', label: 'Divider', ui: { defaultItem: { length: 32, thickness: 1 } },
+          fields: [
+            marqueeNumber('length', 'Length (px)', 8, 160),
+            marqueeNumber('thickness', 'Thickness (px)', 0.5, 5),
+            { type: 'boolean', name: 'rounded', label: 'Round ends' },
+            colorField('color', 'Divider color'),
+            hiddenField,
+          ],
+        },
+      ],
+    },
+    {
+      type: 'object', name: 'marqueeItems', label: 'Legacy items', list: true, ui: { component: 'hidden' },
+      fields: [richCopyField('text', 'Text', 'heading'), ...marqueeImage, hiddenField],
+    },
+  ], [
+    displayChoice('sectionWidth', 'Width', {
+      default: 'Page',
+      ...Object.fromEntries(sectionLayoutControls.sectionWidth.choices.map(([value, label]) => [value, label])),
+      [marqueeDefaultWidth]: 'Full width',
+    }, marqueeDefaultWidth),
+    displayChoice('marqueeDirection', 'Motion direction', { left: 'Scroll left', right: 'Scroll right' }, 'left'),
+    displayChoice('marqueeSpeed', 'Speed', { slow: 'Slow', standard: 'Standard', fast: 'Fast' }, 'standard'),
+    marqueeNumber('marqueeGap', 'Gap between blocks (px)', 0, 100, 'Leave blank to use the default spacing.'),
+    { type: 'boolean', name: 'showMarqueeHeading', label: 'Show section heading' },
+  ], {
+    itemGap: true,
+    initial: {
+      marqueeBlocks: [{ _template: 'text', text: copyDefault('DALAYON') }],
+      layout: { sectionWidth: marqueeDefaultWidth, topSpacing: 'custom', topSpacingPixels: 24, bottomSpacing: 'custom', bottomSpacingPixels: 24 },
+    },
+  }),
+  extraSection('newsletter', 'Email signup', [
+    { type: 'string', name: 'buttonLabel', label: 'Label', description: 'Leave blank to use Subscribe.' },
+    buttonStyleField,
+  ], [], { buttons: true, heading: 'Subscribe to our newsletter' }),
+  extraSection('posts', 'Blog posts', [], [
+    displayChoice('blogLayout', 'Cards layout', { grid: 'Grid', carousel: 'Carousel', editorial: 'Editorial' }, 'grid'),
+    ...responsiveColumns,
+    {
+      type: 'number', name: 'projectLimit', label: 'Posts to show', description: 'Leave blank to show all published posts.',
+      ui: { validate: (value: unknown) => value == null || value === '' || isFeaturedProjectLimit(value) ? undefined : 'Enter a positive whole number.' },
+    },
+  ], { heading: 'Latest posts', initial: { layout: { blogLayout: 'grid', projectLimit: 3 } } }),
+  extraSection('video', 'Video', [
+    {
+      type: 'object', name: 'video', label: 'Video',
+      fields: [
+        {
+          type: 'string', name: 'url', label: 'Video URL',
+          description: 'Use a YouTube or Vimeo link, an HTTPS video file, or a local path such as /uploads/video.mp4.',
+          ui: { validate: (value: unknown) => typeof value === 'string' && value.trim() && !getVideoSource(value) ? 'Enter a supported video URL.' : undefined },
+        },
+        { type: 'string', name: 'title', label: 'Video title', description: 'Describe the video for screen readers.' },
+        { type: 'image', name: 'poster', label: 'Cover image', description: 'Shown before a video file plays.' },
+        {
+          type: 'string', name: 'captions', label: 'Captions file',
+          description: 'Optional /uploads/ path to an English .vtt file for uploaded video.',
+          ui: { validate: (value: unknown) => typeof value === 'string' && value.trim() && !videoCaptionPath(value) ? 'Enter a local .vtt path under /uploads/.' : undefined },
+        },
+        { type: 'boolean', name: 'loop', label: 'Loop video file' },
+      ],
+    },
+  ]),
+  extraSection('faq', 'FAQ', [
+    {
+      type: 'object', name: 'questions', label: 'Questions', list: true,
+      fields: [{ type: 'string', name: 'question', label: 'Question' }, richCopyField('answer', 'Answer'), hiddenField],
+    },
+  ], [{ type: 'boolean', name: 'openFirstQuestion', label: 'Open first question by default' }], { heading: 'Frequently asked questions' }),
+  extraSection('multicolumn', 'Multicolumn', [
+    { type: 'object', name: 'columns', label: 'Columns', list: true, fields: cardFields },
+  ], responsiveColumns, { buttons: true, initial: { layout: { desktopColumns: '3', mobileColumns: '1' } } }),
+  extraSection('multirow', 'Multirow', [
+    { type: 'object', name: 'rows', label: 'Rows', list: true, fields: cardFields },
+  ], [
+    displayChoice('rowOrder', 'Image placement', {
+      alternate: 'Alternate sides', imageFirst: 'Image first on every row', textFirst: 'Text first on every row',
+    }, 'alternate'),
+  ], { buttons: true }),
+];
+
 export const sectionsField = {
   type: 'object',
   name: 'sections',
   label: 'Sections',
   list: true,
-  templates: [hero, slideshow, ...([
+  templates: [hero, slideshow, richText, imageWithText, ...additionalSections, ...([
     {
       name: 'work',
       label: 'Featured work',
@@ -384,37 +760,39 @@ export const sectionsField = {
       ],
     },
     {
-      name: 'capabilities',
-      label: 'Capabilities',
-      fields: [
-        sectionHeading,
-        richCopyField('body', 'Text'),
-      ],
-    },
-    {
       name: 'contact',
-      label: 'Contact',
+      label: 'Contact form',
+      ui: { defaultItem: { heading: copyDefault('Contact us') } },
       fields: [
         sectionHeading,
         richCopyField('body', 'Text'),
-        { type: 'string', name: 'email', label: 'Email address' },
-      ],
-    },
-    {
-      name: 'text',
-      label: 'Text',
-      fields: [
-        sectionHeading,
-        richCopyField('body', 'Text'),
-      ],
-    },
-    {
-      name: 'image',
-      label: 'Image',
-      fields: [
-        sectionHeading,
-        richCopyField('body', 'Text'),
-        ...photoFields,
+        {
+          type: 'object', name: 'form', label: 'Form',
+          fields: [
+            {
+              type: 'boolean', name: 'showPhone', label: 'Show phone field',
+              ui: { format: (value) => value !== false },
+            },
+            {
+              type: 'string', name: 'width', label: 'Form width',
+              options: [
+                { value: 'narrow', label: 'Narrow' },
+                { value: 'standard', label: 'Standard' },
+                { value: 'full', label: 'Full section width' },
+              ],
+              ui: { format: (value) => value || 'standard' },
+            },
+            {
+              type: 'string', name: 'submitLabel', label: 'Button label',
+              description: 'Leave blank to use Send message.',
+            },
+            { ...buttonStyleField, name: 'submitStyle', label: 'Button style' },
+          ],
+        },
+        {
+          type: 'string', name: 'email', label: 'Direct email address',
+          description: 'Optional link below the form. Leave blank to use the global inquiry email.',
+        },
       ],
     },
     {
@@ -433,49 +811,22 @@ export const sectionsField = {
         },
       ],
     },
-    {
-      name: 'cta',
-      label: 'Call to Action',
+  ] satisfies Template[]).map((template): Template => {
+    const layout = layoutField((name) => {
+      if (name === 'buttonTextSize') return template.name === 'contact';
+      return name !== 'mediaWidth' || template.name === 'gallery';
+    });
+    return {
+      ...template,
       fields: [
-        sectionHeading,
-        richCopyField('body', 'Text'),
-        {
-          type: 'string',
-          name: 'buttonLabel',
-          label: 'Label',
-          ui: { validate: (value: unknown) => typeof value === 'string' && value.trim() ? undefined : 'Enter a button label.' },
-        },
-        {
-          type: 'string',
-          name: 'buttonHref',
-          label: 'Link',
-          description: 'Enter a site path such as /work/ or a full HTTPS URL.',
-          required: true,
-          ui: {
-            validate: (value: unknown) => {
-              const href = typeof value === 'string' ? value.trim() : '';
-              if (!isInternalSiteLink(href) && !isExternalSiteLink(href)) {
-                return 'Use a site path such as /work/ or an https:// address.';
-              }
-            },
-          },
-        },
-        buttonStyleField,
+        ...template.fields,
+        eyebrowField,
+        supportingTextField,
+        template.name === 'work' ? { ...layout, fields: [...featuredWorkLayoutFields, ...layout.fields] } : layout,
+        hiddenField,
       ],
-    },
-  ] satisfies Template[]).map((template): Template => ({
-    ...template,
-    fields: [
-      ...template.fields,
-      eyebrowField,
-      supportingTextField,
-      layoutField((name) => {
-        if (name === 'buttonTextSize') return false;
-        return name !== 'mediaWidth' || template.name === 'image' || template.name === 'gallery';
-      }),
-      hiddenField,
-    ],
-  }))],
+    };
+  })],
 } satisfies NonNullable<Collection['fields']>[number];
 
 function listingSection(name: string, label: string, heading: string): Template {
@@ -496,7 +847,6 @@ export const sitePageSectionsField = {
   ...sectionsField,
   templates: [
     listingSection('listing', 'Project listing', 'Work'),
-    listingSection('posts', 'Blog posts', 'Blog'),
     ...sectionsField.templates,
   ],
 } satisfies TinaField;
