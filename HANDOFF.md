@@ -1,6 +1,6 @@
 # DALAYON Company Portfolio Handoff
 
-**Status on 27 November 2026.** The Astro site and TinaCMS editor run locally. The current checkout is on `main` at `209970a`. The working tree contains the editor, header, blog, and SEO changes described below. Review the local changes before committing or preparing a Netlify upload.
+**Status on 3 December 2026.** The latest implementation verified locally is `227ae4c` on `main`. The Astro site and TinaCMS editor run locally. The type check, static build, and Tina desktop and mobile checks passed. Hosted Netlify deployment and live form delivery remain unverified.
 
 Keep this handoff current after each meaningful change to editor behavior, the content model, or deployment. Add the newest dated entry at the top of **Change log** with what changed, what was verified and where, and what remains open. Group related edits in one entry. The [README](README.md) holds day-to-day editor and build instructions.
 
@@ -11,7 +11,7 @@ Keep this handoff current after each meaningful change to editor behavior, the c
 
 The active Windows checkout is `C:\Users\JMS\Documents\GitHub\company-portfolio`. Open that folder in VS Code and run commands at the root, where `package.json` lives. The verified toolchain is Node.js `24.16.0`, npm `11.14.1`, Astro `7.4.13`, and the official VS Code Astro extension.
 
-Run `npm ci` to install from the lockfile. Start one development session with `npm run dev`. In this checkout, that command launches both Astro and TinaCMS. Use the active checkout above to review the pending changes.
+Run `npm ci` to install from the lockfile. Start one development session with `npm run dev`. In this checkout, that command launches both Astro and TinaCMS.
 
 ```powershell
 npm ci
@@ -41,18 +41,23 @@ Paths below are relative to the repository root.
 | `src/content/blogs/` and `src/pages/blog/[...slug].astro` | Markdown posts and their public detail pages |
 | `src/pages/work/[...slug].astro` | Public case study detail pages |
 | `src/components/MainHeader.astro`, `src/components/AnnouncementBar.astro`, and `src/scripts/announcement-rotation.js` | Global header rendering and announcement behavior |
-| `tina/config.ts`, `tina/page-groups.tsx`, `tina/section-outline.tsx`, and `src/editor/` | Editor schema, sidebar interactions, and preview routes |
+| `tina/config.ts`, `tina/page-groups.tsx`, `tina/section-outline.tsx`, and `src/editor/` | Editor schema, settings panels, outline, and preview routes |
+| `tina/preview-toolbar.ts` and `tina/outline-transition.ts` | Preview widths, panel transitions, and page switching |
+| `tina/publish-panel.tsx` and `src/lib/publish-readiness.ts` | Publish readiness diagnostics and links to the affected settings |
+| `src/lib/site-forms.ts` and `netlify.toml` | Public form names and Netlify build configuration |
 | `src/lib/seo.ts`, `src/layouts/Layout.astro`, and `astro.config.mjs` | Metadata, canonical URLs, and sitemap configuration |
 
-Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage** and choose **Enter Edit Mode** if prompted. Use **Add section** to open the floating picker. Drag sections or blocks within their lists, or open the three-dot menu for **Move up**, **Move down**, and **Remove**. **Save** writes the selected group’s content and order to `src/content/`. Settings groups such as **Appearance** expand inside the current section panel.
+Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage** from the main menu. The outline is on the left, the live preview is in the center, and section and block settings open on the right. Choose **Desktop**, **Laptop**, **Tablet**, or **Mobile** above the preview. Use **Add section** to search the available sections and preview their layouts. A section’s three-dot menu includes **Add above**, **Add below**, and **Duplicate**.
+
+Use **Save** at the top right to write the active group’s content and order to `src/content/`. Save each group you edit. A blue progress line appears during saves, and **Changes saved** confirms success. Open **Publish readiness** below **Referenced Files** to find incomplete content and jump to the relevant settings.
 
 Open **Global Settings** to manage branding, colors, typography, page content width, buttons, and the default inquiry email. In a preview, **Template** edits the selected page and **Header** and **Footer** edit shared sections. Published pages opted into navigation appear after the links you arrange in the Header group. Draft and missing site pages are filtered from both menus.
 
-Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Open the saved **About** draft for an example. Turn off **Draft** after approval and select **Show in main navigation** to make the link appear in the site header.
+Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Under **Page settings → Content visibility**, choose **Published** after approval. Select **Show in main navigation** to make a published page appear in the site header.
 
-Open **Case studies** to edit the example draft or add a real project. Keep **Draft** enabled during review. Turn it off after approval to include the project in the production site. **Show under Featured work** also puts it in the homepage’s Featured Work section when that section is present. The Contact form submits through Netlify Forms and can show a separate inquiry email link. Enable form detection before deployment and confirm that a test message reaches the Netlify Forms dashboard.
+Use **Search** and **Visibility** in Pages, Blogs, and Case studies to find documents. Blogs and Case studies also have a **Category** filter and separate category lists. Use **Page settings → Search engine listing** to edit an article’s search title and description. **Featured work** shows published case studies marked for that section and can filter by category. **Blog posts** shows published posts and has its own category setting.
 
-Open **Pages → Work** or **Pages → Blog** to edit the index. Use **Blogs** for individual posts. Global SEO defaults live under **Global Settings → SEO**. Use **Page settings → SEO** for individual pages, case studies, and posts.
+Open **Pages → Work** or **Pages → Blog** to edit the index. Global SEO defaults live under **Global Settings → SEO**. Use **Page settings → SEO** for individual standalone pages.
 
 ## Performance for new work
 
@@ -72,11 +77,38 @@ npm run build
 npm run preview
 ```
 
-The latest type check passed with zero errors or warnings. Local editor checks verified saved section and block order. A temporary production build verified the announcement slider output with the arrows hidden. The standard static build writes to `dist/`. Editor routes are local. Draft pages, case studies, and posts stay out of the production build. Git ignores generated Tina files under `.tina-local/` and `tina/__generated__/`.
+The 3 December type check passed with zero errors, warnings, or hints. The standard static build writes to `dist/` and excludes local editor routes and draft entries. Git ignores generated Tina files under `.tina-local/` and `tina/__generated__/`.
 
 For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public origin. Check the generated canonical URLs and sitemap before uploading. The build procedure is in the [README](README.md#build-and-publish).
 
 ## Change log
+
+### 2026-12-03 — Tina settings performance
+
+- Batched field metadata updates, deferred most controls inside closed accordions, and reduced the markup copied for transitions. The section picker renders its options when opened.
+- Across six local switches between Video, Hero, and Main header, the median time for settings controls to become ready fell from 1.03 seconds to 0.47 seconds. Chrome verified that these switches kept the preview open and that an unsaved Hero edit survived switching to Header and back. The homepage link from Global Settings, accordion controls, and picker search also passed. Astro’s type check and static build passed.
+
+### 2026-12-02 — Visual editor layout and publishing workflow
+
+- Added the three-panel editor, distinct section and block icons, independently scrolling settings, and top-right Save and Reset. Added Laptop at 1,280 px and Tablet at 768 px alongside Desktop and Mobile at 390 px.
+- Header, Footer, Global Settings, and Homepage open directly from the menu. Page and panel transitions retain the outgoing view while loading the new settings. Breadcrumb parents remain navigable, the current item is readable as text, and an inline loading indicator covers settings initialization. Chrome checks covered desktop, mobile, keyboard navigation, reduced motion, and unsaved edits.
+- Added the searchable section picker with layout previews, insertion above and below, duplication, and starting layouts for Services and Case Studies. **Publish readiness** sits below **Referenced Files**, groups warnings by priority, and opens the affected controls. Saving updates the live preview and shows progress and confirmation.
+
+### 2026-12-02 — Collections and article settings
+
+- Added search and visibility filters to Pages, Blogs, and Case studies, plus category filters and indicators for Blogs and Case studies. Categories can be created, removed, and restored in Tina. Added article author, search listing, and content width settings, plus separate desktop and mobile controls for text alignment and content position.
+- Verified publishing status changes, category management, and the homepage filters for published content in Tina and the static build.
+
+### 2026-12-02 — Page sections and forms
+
+- Updated FAQ with animated answers, a right-aligned caret, and optional question borders. Added responsive Video, Multicolumn, Multirow, and Email Signup controls. Added empty-section placeholders in Tina and kept the footer at the bottom of short pages.
+- Added Grid, Slideshow, Carousel, and Editorial Gallery layouts. Gallery, Blog Posts, and Slideshow share Embla. Previous and Next controls use the same design across carousels and the announcement slider. Local checks covered responsive layouts, editing and saving, keyboard and swipe navigation, and the static build.
+- Contact and Email Signup use Netlify Forms. The homepage uses `contact` and `newsletter`, with page-specific names on other routes. Form markup and simulated submissions were checked locally. Verify form detection and real submissions on the intended Netlify project.
+
+### 2026-12-01 to 2026-12-02 — Section cleanup and responsive controls
+
+- Added Hero **Adapt to image**, updated Rich Text and Image with Text, and added layout and item-count controls for Featured Work. Added mobile typography controls and removed automatic dividers between sections.
+- Removed the standalone Call to Action and Capabilities sections. Updated Marquee with reorderable blocks, full-width layout, and reduced-motion support. Verified the section updates locally on desktop and mobile.
 
 ### 2026-11-28 — Embla slideshow and playback controls
 
@@ -140,9 +172,10 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 
 ## Next developer session
 
-- [ ] Add approved homepage copy and DALAYON’s inquiry email.
+- [ ] Replace the homepage slideshow’s test copy and add DALAYON’s approved inquiry email.
+- [ ] Review visibility for **Example blog post**, which is currently published with sample copy, and **Services**, which is linked from the main navigation and has an empty template.
 - [ ] Add one approved case study with a cover image, useful alt text, and the project outcome. Check its card, detail page, and mobile layout.
 - [ ] Review the working tree, run the type check and production build, then commit and push the approved changes.
 - [ ] Rebuild with the intended Netlify origin, then test the sitemap and the visitor path from the homepage through the case study to Contact in the next hosted preview.
-- [ ] Enable form detection on the intended Netlify project before deploying. After deployment, confirm a test inquiry appears under **Forms → contact**. If email copies are needed, verify delivery to DALAYON’s chosen inbox.
+- [ ] Enable form detection on the intended Netlify project before deploying. After deployment, verify a test inquiry under **Forms → contact** and a test signup under **Forms → newsletter**. If email copies are needed, verify delivery to DALAYON’s chosen inbox.
 - [ ] If DALAYON staff need browser access from their own computers, set up authenticated hosted editing and verify how a saved edit reaches GitHub and triggers a new build.
