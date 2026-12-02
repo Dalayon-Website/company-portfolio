@@ -34,14 +34,21 @@ function syncRoute() {
   notify();
 }
 
-// Plate gives rich-text nodes fresh editor IDs when it loads a document.
-function ignoreNodeIds(this: { type?: unknown; children?: unknown }, key: string, value: unknown) {
-  return key === 'id' && typeof this.type === 'string' && Array.isArray(this.children) ? undefined : value;
+// Plate assigns editor IDs and initializes unset rich-text fields when a settings panel opens.
+function normalizeRichText(this: { type?: unknown; children?: unknown }, key: string, value: unknown) {
+  if (key === 'id' && typeof this.type === 'string' && Array.isArray(this.children)) return undefined;
+  if (value && typeof value === 'object' && 'type' in value && value.type === 'root' &&
+    'children' in value && Array.isArray(value.children) && value.children.length === 1) {
+    const paragraph = value.children[0];
+    if (paragraph?.type === 'p' && Array.isArray(paragraph.children) && paragraph.children.length === 1 &&
+      paragraph.children[0]?.type === 'text' && paragraph.children[0].text === '') return undefined;
+  }
+  return value;
 }
 
 export function sameEditorValue(before: unknown, after: unknown) {
   if (before === after) return true;
-  return JSON.stringify(before, ignoreNodeIds) === JSON.stringify(after, ignoreNodeIds);
+  return JSON.stringify(before, normalizeRichText) === JSON.stringify(after, normalizeRichText);
 }
 
 function textField(name: string, active: unknown) {

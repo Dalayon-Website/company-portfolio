@@ -1,5 +1,6 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import CarouselArrow from './CarouselArrow.astro';
 import RichCopy from './RichCopy.astro';
 import rotationScript from '../scripts/announcement-rotation.js?url&no-inline';
 import type { LayoutSection } from '../lib/layout-groups';
@@ -59,8 +60,7 @@ const styles = {
     data-columns={grid ? columns : undefined}
     data-rotation-delay={autoRotate ? (Number.isInteger(delay) && delay >= 2 && delay <= 10 ? delay : 5) * 1000 : undefined}>
     <div class="site-announcement__inner">
-      {showControls && <button class="site-announcement__arrow" type="button" data-announcement-previous
-        aria-label="Previous announcement" hidden>‹</button>}
+      {showControls && <CarouselArrow direction="previous" label="Previous announcement" data-announcement-previous hidden />}
       <div class="site-announcement__messages" data-tina-field={tinaField(section) || undefined}>
         {slides.map(({ text, href, field, index }) => (
           <p class="site-announcement__message" data-tina-field={field} data-announcement-message={preview ? index : undefined}
@@ -70,8 +70,7 @@ const styles = {
         ))}
         {slides.length === 0 && <button class="site-announcement__placeholder" type="button">Add announcement text</button>}
       </div>
-      {showControls && <button class="site-announcement__arrow" type="button" data-announcement-next
-        aria-label="Next announcement" hidden>›</button>}
+      {showControls && <CarouselArrow direction="next" label="Next announcement" data-announcement-next hidden />}
     </div>
   </announcement-bar>
 )}

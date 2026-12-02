@@ -17,7 +17,7 @@ export function VisibilityBadge({ published, pending = false }: { published: boo
 
 const visibilityOptions = [
   { value: 'draft', label: 'Draft', note: 'Available in Tina while you edit.' },
-  { value: 'published', label: 'Published', note: 'Included in the next site deployment after you save.' },
+  { value: 'published', label: 'Published', note: 'Eligible for the site build once saved and pushed. Check Netlify for deployment status.' },
 ] as const;
 
 function PublishingStatus({ input, field }: {

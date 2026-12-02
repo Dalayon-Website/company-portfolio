@@ -1,7 +1,9 @@
 import { articleCategoryLabel } from '../src/lib/article-categories';
+import type { TinaCMS } from 'tinacms';
 import { articleDirectories, type EditorPage } from '../src/lib/editor-pages';
 import { getEditorPages } from './editor-pages';
 import { visibilityBadges } from './publishing-status';
+import { createCollectionFilters } from './collection-filters';
 
 const collectionDirectories = { ...articleDirectories, sitePage: 'src/content/site-pages/' };
 type StatusCollection = keyof typeof collectionDirectories;
@@ -60,7 +62,8 @@ function addCollectionColumns(root: HTMLElement, collection: StatusCollection, e
   }
 }
 
-export function createCollectionListUpdater(root: HTMLElement) {
+export function createCollectionListUpdater(root: HTMLElement, cms: TinaCMS) {
+  const updateFilters = createCollectionFilters(root, cms);
   let active: StatusCollection | undefined;
   let request: AbortController | undefined;
   let entries: Map<string, EditorPage> | undefined;
@@ -72,6 +75,7 @@ export function createCollectionListUpdater(root: HTMLElement) {
       if (next.signal.aborted || !pages || currentStatusCollection() !== collection) return;
       entries = new Map(pages.map((entry) => [entry.path, entry]));
       addCollectionColumns(root, collection, entries);
+      updateFilters(collection, entries);
     });
   }
 
@@ -85,5 +89,6 @@ export function createCollectionListUpdater(root: HTMLElement) {
       if (active) refresh(active);
     }
     if (active) addCollectionColumns(root, active, entries);
+    updateFilters(active, entries);
   };
 }

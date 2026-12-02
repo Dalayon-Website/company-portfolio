@@ -64,7 +64,9 @@ Copy fields in Tina have a rich-text toolbar. Use bold and italic in headings, a
 
 Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes and keeps the live preview open. A blue line shows save progress, then **Changes saved** confirms success. Manage collections from Tina’s main menu.
 
-Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. The info button beside **Page settings** explains what belongs there. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
+Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. The info button beside **Page settings** explains what belongs there. Use the eye button in the outline to show or hide a section or block in the preview, then save its group. Use a section’s action menu to **Add above**, **Add below**, or **Duplicate** its content and settings. You can duplicate individual blocks from their action menus too.
+
+Open **Publish readiness** below **Referenced Files** to review sample copy, missing content, CTA destinations, and image descriptions. Select an item to jump to its settings. The panel shows unsaved groups and the saved visibility. Push saved changes and check Netlify Deploys for the public deployment.
 
 Open **Pages → Work** to edit the `/work/` index. Its **Project listing** section displays published case studies. Each case study has a **Case study story** section that displays its title, summary, cover, and **Story content**.
 
@@ -81,6 +83,8 @@ Hero images appear behind the text by default. Use **Layout → Media position**
 ## Add a new section type
 
 Use **Add section** in the **Template** group to insert an existing section. For **Image with text** and **Gallery**, choose your images in the media picker and provide alt text for meaningful images.
+
+In **Add section**, expand or collapse categories and browse sections alphabetically. Search by name, category, or purpose. Hover or focus an option for a layout preview, then select it to insert the section. Start an empty page with **Use Services layout**, or add **Use Case study layout** when a case study contains only its story. Fill in the starting sections and save the Template group.
 
 Choose **Image with text** to pair an image with a heading, formatted copy, and an optional button. Use **Image** for desktop and mobile images, aspect ratio, and caption. Use **Layout** for placement, width, and text alignment. The chosen image-first or text-first order also applies when the layout stacks on mobile.
 
@@ -100,11 +104,13 @@ Open any slide to find **Layout** and **Media overlay**. Set **Alignment** and *
 
 To extend the page Template menu, add a section template in `tina/page-sections.ts`, include its template name and saved fields in `src/content.config.ts`, and render it in `src/components/HomeSections.astro` or a component it uses. Use the same template name in all three places. Restart the local dev command if the editor still shows the previous schema.
 
-In **Template → Add section**, choose **Marquee**, **Email signup**, **Blog posts**, **Video**, **FAQ**, **Multicolumn**, or **Multirow**. Their Layout, Typography, Appearance, and Padding panels include mobile controls. The Tina preview shows placeholders for empty blog posts, video, FAQ, multicolumn, and multirow sections. Add and reorder marquee blocks, questions, columns, and rows from the outline.
+In **Template → Add section**, choose **Marquee**, **Email signup**, **Blog posts**, **Video**, **FAQ**, **Multicolumn**, or **Multirow**. Their Layout, Typography, Appearance, and Padding panels include mobile controls. Empty sections show placeholders in Tina’s preview, and you can click a placeholder with the preview inspector to open its settings. Add and reorder marquee blocks, questions, columns, and rows from the outline.
+
+In **Gallery → Layout**, choose **Grid** for an even set of images, **Slideshow** for one image at a time, **Carousel** for a horizontal strip, or **Editorial** for a layout with larger featured images. Empty galleries use thumbnail placeholders in the editor preview.
 
 - **Marquee** repeats Text, Icon, Logo, and Divider blocks. Layout sets the direction, speed, block spacing, width, and optional heading. Marquee uses edge-to-edge **Full width** by default. Add a custom logo or use the logo from Global Settings. Visitors who prefer reduced motion see a static strip.
-- **Email signup** records email addresses under **Netlify → Forms → newsletter** for the homepage, or a page-specific form on other routes. To send newsletters, export the entries or connect an email provider separately.
-- **Blog posts** shows published posts newest first. Tina includes drafts in the preview and marks them **Draft**. Choose Grid, Carousel, or Editorial, set a post limit and card spacing, and optionally use a carousel on mobile. **Post cards** sets the image shape, alignment, and whether to show the cover, date, author, or summary.
+- **Email signup** offers stacked and side-by-side layouts, desktop and mobile form widths, and an integrated or separate submit button. Submissions go to **Netlify → Forms → newsletter** for the homepage, or a page-specific form on other routes. To send newsletters, export the entries or connect an email provider separately.
+- **Blog posts** shows published posts newest first in the preview and on the site. Choose Grid, Carousel, or Editorial, set a post limit and card spacing, and optionally use a carousel on mobile. **Post cards** sets the image shape, alignment, and whether to show the cover, date, author, or summary.
 - **Video** can use an MP4 or WebM from Tina’s media library, a direct file URL, or a YouTube or Vimeo link. Set a cover image, aspect ratio, desktop and mobile widths, and optional looping or muted autoplay. Local videos can use an English WebVTT file. Add optional caption text and a link in **Caption**.
 - **FAQ** uses rows with right-aligned carets and smoothly expanding rich-text answers. Use **Layout → Show question borders** to add row dividers. Layout can also open the first question by default.
 - **Multicolumn** starts with three plain, centered columns that stack on mobile. Set column counts, alignment, spacing, or borders in **Layout**. Open a column in the outline to edit its image, text, button, alignment, image ratio, spacing, or desktop and mobile typography.
@@ -129,6 +135,8 @@ The header lists your links first, followed by published pages opted into **Show
 ## Create standalone pages
 
 Open **Pages** in the editor menu and choose **Add File**. Enter a title and check the suggested filename, which sets the URL. For example, `about` opens at `/about/`. Use **+** to add sections and **Save** to create the page.
+
+Use **Visibility** to find drafts or published documents in Pages, Blogs, and Case studies. Blogs and Case studies also have a **Category** filter. Use **Search** with either filter to narrow the results. Clear the filters to return to Tina’s standard file table and file actions.
 
 Open the saved page from **Pages** to edit it with a live preview. **Content visibility** starts as **Draft**. Choose **Published** after approval. Enable **Show in main navigation** to add the published page to the site header.
 

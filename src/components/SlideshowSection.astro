@@ -1,5 +1,6 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import CarouselArrow from './CarouselArrow.astro';
 import RichCopy from './RichCopy.astro';
 import { parseCopy } from '../lib/markdown-copy';
 import type { PageSection } from '../lib/page-sections';
@@ -133,7 +134,7 @@ const touchOnlyPagination = hidePlayPauseForMouse && !dots && !counter;
                 </div>
               )}
               {!button && bannerLink && <a class="slideshow__banner-link" href={bannerLink.href} aria-label={bannerLink.label}></a>}
-              {!image && !hasContent && <p class="slideshow__placeholder">Add an image or text for this slide</p>}
+              {sectionField && !image && !hasContent && <p class="slideshow__placeholder">Add an image or text for this slide</p>}
             </div>
           ))}
           {!slides.length && <p class="slideshow__placeholder">Add a slide</p>}
@@ -141,17 +142,9 @@ const touchOnlyPagination = hidePlayPauseForMouse && !dots && !counter;
       </div>
       {(arrows || pagination) && (
         <div class="slideshow__controls" data-slideshow-controls hidden>
-          {arrows && <div class="slideshow__arrows">
-            <button type="button" class="slideshow__arrow" data-slideshow-prev aria-label="Previous slide">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m15 6-6 6 6 6" />
-              </svg>
-            </button>
-            <button type="button" class="slideshow__arrow" data-slideshow-next aria-label="Next slide">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </button>
+          {arrows && <div class="carousel-arrows slideshow__arrows">
+            <CarouselArrow direction="previous" label="Previous slide" data-slideshow-prev />
+            <CarouselArrow direction="next" label="Next slide" data-slideshow-next />
           </div>}
           {pagination && <div class="slideshow__pagination">
             {dots && <div class="slideshow__dots" role="group" aria-label="Choose a slide">

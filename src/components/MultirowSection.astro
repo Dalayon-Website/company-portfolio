@@ -23,7 +23,7 @@ const entries = candidates.flatMap(({ card, index }) => {
     [card.eyebrow, card.heading, card.body, card.supportingText].some((copy) => copyText(copy)));
   return hasContent || editorPreview ? [{ card, index, button, hasContent }] : [];
 });
-const displayRows = editorPreview && !rows?.some(Boolean) ? [null, null] : entries;
+const displayRows = editorPreview && entries.length === 0 ? [null, null] : entries;
 const sectionDefaults = {
   mobileOrder: layout?.rowMobileOrder,
   imageWidth: layout?.rowImageWidth,

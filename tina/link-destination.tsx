@@ -23,10 +23,10 @@ export function LinkDestination({ field, input, meta }: DestinationProps) {
   const messageId = error || unavailable ? id + '-status' : undefined;
 
   return (
-    <div className="dalayon-setting-row mb-4 grid gap-2 px-2">
+    <div className="dalayon-setting-row dalayon-setting-row--stacked mb-4 grid gap-2 px-2">
       <div>
         <label htmlFor={id} className="block text-sm font-semibold">{field.label}</label>
-        <div id={id + '-help'}><FieldDescription>{field.description}</FieldDescription></div>
+        <div id={id + '-help'}><FieldDescription className="dalayon-setting-help">{field.description}</FieldDescription></div>
       </div>
       <div className="grid min-w-0 gap-2">
         <Input id={id} name={input.name} type="text" value={value} aria-invalid={!!error}

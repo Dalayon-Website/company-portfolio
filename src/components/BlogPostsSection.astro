@@ -1,5 +1,6 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
+import CarouselArrow from './CarouselArrow.astro';
 import RichCopy from './RichCopy.astro';
 import SectionPhoto from './SectionPhoto.astro';
 import { allArticleCategories, articleCategoryLabel, filterArticleCategories } from '../lib/article-categories';
@@ -31,7 +32,8 @@ const limit = isFeaturedProjectLimit(layout?.projectLimit) ? layout.projectLimit
 const filterByCategory = Boolean(categoryFilter && categoryFilter !== allArticleCategories);
 const matchingPosts = filterArticleCategories(entries, categoryFilter);
 const posts = matchingPosts.slice(0, limit);
-const showPlaceholders = preview && posts.length === 0 && Boolean(tinaField(section));
+const sectionField = tinaField(section) || undefined;
+const showPlaceholders = preview && posts.length === 0 && Boolean(sectionField);
 const cards = showPlaceholders ? Array.from({ length: Math.min(limit ?? 3, 8) }, () => null) : posts;
 const carousel = layout?.blogLayout === 'carousel' && cards.length > 1;
 const mobileCarousel = !carousel && layout?.blogMobileCarousel === true && cards.length > 1;
@@ -39,7 +41,7 @@ const display = carousel ? 'carousel' : layout?.blogLayout === 'editorial' ? 'ed
 const List = carousel || mobileCarousel ? 'blog-post-carousel' : 'div';
 const desktopColumns = Math.min(cards.length, Number(['1', '2', '3', '4'].find((value) => value === layout?.desktopColumns) ?? '3'));
 const mobileColumns = layout?.mobileColumns === '2' && cards.length > 1 ? '2' : '1';
-const navigation = layout?.blogCarouselIcon || 'arrows';
+const navigation = layout?.blogCarouselIcon;
 const formatDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const editorialPositions = ['8 / span 5', '1 / span 6', '4 / span 9', '1 / span 9'];
 
@@ -51,60 +53,59 @@ function gap(value?: number | null) {
 {cards.length ? (
   <List class="blog-posts" data-display={display} data-mobile-carousel={mobileCarousel ? '' : undefined}
     data-mobile-card-size={layout?.blogMobileCardSize} data-image-ratio={blogCard?.imageRatio || 'square'}
-    data-card-alignment={blogCard?.alignment} data-navigation={navigation} data-icon-shape={layout?.blogCarouselIconShape}
+    data-card-alignment={blogCard?.alignment}
     style={{
       '--additional-columns-desktop': desktopColumns,
       '--additional-columns-mobile': mobileColumns,
       '--blog-columns-gap': gap(layout?.blogColumnGap),
       '--blog-rows-gap': gap(layout?.blogRowGap),
     }}>
-    <ul class="blog-posts__list" role="list" aria-label="Blog posts">
-      {cards.map((post, index) => {
-        const date = blogCard?.showDate !== false ? post?.date : undefined;
-        const category = articleCategoryLabel(post?.category, 'blog');
-        const author = blogCard?.showAuthor !== false ? post?.author?.trim() : undefined;
-        const slot = index % editorialPositions.length;
-        return (
-          <li class="blog-posts__item" style={display === 'editorial' ? {
-            '--editorial-column': editorialPositions[slot],
-            '--editorial-row': Math.floor(index / editorialPositions.length) * 3 + Math.max(1, slot),
-          } : undefined}>
-            <article class:list={['blog-posts__card', { 'section-placeholder-card': !post }]}>
-              {blogCard?.showImage !== false && (post
-                ? <SectionPhoto photo={{ image: post.cover, alt: post.coverAlt }} loading="lazy" />
-                : <div class="blog-posts__placeholder section-placeholder-media" aria-hidden="true"></div>)}
-              <div class="blog-posts__copy">
-                <Heading>
-                  {post ? <a class="blog-posts__link" href={post.href}>{post.title}</a> : 'Post title'}
-                </Heading>
-                {(date || author || category || (!post && (blogCard?.showAuthor !== false || blogCard?.showDate !== false))) && (
-                  <div class="blog-posts__meta">
-                    {category && <span>{category}</span>}
-                    {(author || (!post && blogCard?.showAuthor !== false)) && <span>{author ? 'By ' + author : 'Author'}</span>}
-                    {date ? <time datetime={date.toISOString().slice(0, 10)}>{formatDate.format(date)}</time>
-                      : !post && blogCard?.showDate !== false && <span>Post date</span>}
-                  </div>
-                )}
-                {blogCard?.showSummary !== false && (!post || copyText(post.summary)) && (
-                  <p class="blog-posts__summary">
-                    {post ? <RichCopy value={post.summary} inline links={false} /> : 'Post summary'}
-                  </p>
-                )}
-              </div>
-            </article>
-          </li>
-        );
-      })}
-    </ul>
+    <div class="blog-posts__viewport" data-carousel-viewport
+      role={carousel || mobileCarousel ? 'group' : undefined} aria-label={carousel || mobileCarousel ? 'Blog carousel navigation' : undefined}>
+      <ul class="blog-posts__list" data-carousel-track role="list" aria-label="Blog posts" data-tina-field={sectionField}>
+        {cards.map((post, index) => {
+          const date = blogCard?.showDate !== false ? post?.date : undefined;
+          const category = articleCategoryLabel(post?.category, 'blog');
+          const author = blogCard?.showAuthor !== false ? post?.author?.trim() : undefined;
+          const slot = index % editorialPositions.length;
+          return (
+            <li class="blog-posts__item" style={display === 'editorial' ? {
+              '--editorial-column': editorialPositions[slot],
+              '--editorial-row': Math.floor(index / editorialPositions.length) * 3 + Math.max(1, slot),
+            } : undefined}>
+              <article class:list={['blog-posts__card', { 'section-placeholder-card': !post }]}>
+                {blogCard?.showImage !== false && (post
+                  ? <SectionPhoto photo={{ image: post.cover, alt: post.coverAlt }} loading="lazy" />
+                  : <div class="blog-posts__placeholder section-placeholder-media" aria-hidden="true"></div>)}
+                <div class="blog-posts__copy">
+                  <Heading>
+                    {post ? <a class="blog-posts__link" href={post.href}>{post.title}</a> : 'Post title'}
+                  </Heading>
+                  {(date || author || category || (!post && (blogCard?.showAuthor !== false || blogCard?.showDate !== false))) && (
+                    <div class="blog-posts__meta">
+                      {category && <span>{category}</span>}
+                      {(author || (!post && blogCard?.showAuthor !== false)) && <span>{author ? 'By ' + author : 'Author'}</span>}
+                      {date ? <time datetime={date.toISOString().slice(0, 10)}>{formatDate.format(date)}</time>
+                        : !post && blogCard?.showDate !== false && <span>Post date</span>}
+                    </div>
+                  )}
+                  {blogCard?.showSummary !== false && (!post || copyText(post.summary)) && (
+                    <p class="blog-posts__summary">
+                      {post ? <RichCopy value={post.summary} inline links={false} /> : 'Post summary'}
+                    </p>
+                  )}
+                </div>
+              </article>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
     {(carousel || mobileCarousel) && navigation !== 'none' && (
-      <div class="blog-posts__controls" hidden>
-        <button type="button" aria-label="Previous post" data-blog-previous>
-          <span aria-hidden="true">{navigation === 'chevrons' ? '‹' : '←'}</span>
-        </button>
-        <button type="button" aria-label="Next post" data-blog-next>
-          <span aria-hidden="true">{navigation === 'chevrons' ? '›' : '→'}</span>
-        </button>
+      <div class="carousel-arrows carousel-arrows--overlay" data-carousel-controls hidden>
+        <CarouselArrow direction="previous" label="Previous post" icon={navigation} shape={layout?.blogCarouselIconShape} data-carousel-previous />
+        <CarouselArrow direction="next" label="Next post" icon={navigation} shape={layout?.blogCarouselIconShape} data-carousel-next />
       </div>
     )}
   </List>
-) : <p>{filterByCategory ? 'No published posts in this category yet.' : 'No published blog posts yet.'}</p>}
+) : <p data-tina-field={sectionField}>{filterByCategory ? 'No published posts in this category yet.' : 'No published blog posts yet.'}</p>}

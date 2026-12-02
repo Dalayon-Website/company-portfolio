@@ -2,6 +2,7 @@
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
 import SiteLinks from './SiteLinks.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import type { LayoutGroup } from '../lib/layout-groups';
 import { parseCopy } from '../lib/markdown-copy';
 import { getSectionType } from '../lib/page-sections';
@@ -127,8 +128,8 @@ const sections = (group.sections ?? []).flatMap((section) => {
               <SiteLinks links={legacySocial} />
             </nav>
           )}
-          {!blocks.length && !copyText(section.text) && !copyText(section.heading) && !legacyLinks.length && !legacySocial.length && (
-            <p class="site-footer__placeholder">Add footer content</p>
+          {preview && !blocks.length && !copyText(section.text) && !copyText(section.heading) && !legacyLinks.length && !legacySocial.length && (
+            <SectionPlaceholder message="Add footer content." />
           )}
         </div>
       </div>

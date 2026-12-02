@@ -1,6 +1,7 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import type { PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
@@ -23,14 +24,18 @@ const fieldPrefix = 'contact-field-' + (sectionIndex + 1);
 const submission = preview ? {} : staticFormAttributes('contact', Astro.url.pathname, sectionIndex, primary);
 const email = section.email?.trim() || inquiryEmail?.trim();
 const submitLabel = form?.submitLabel?.trim() || 'Send message';
+const hasHeading = Boolean(copyText(section.heading));
+const hasIntro = hasHeading || [section.eyebrow, section.body, section.supportingText].some((value) => copyText(value));
 ---
 
 <section class="section page-section contact-section" style={getSectionStyles(section.layout)} data-tina-field={field}>
   {copyText(section.eyebrow) && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>}
-  <h2 id={fieldPrefix + '-heading'} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></h2>
+  {hasHeading && <h2 id={fieldPrefix + '-heading'} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></h2>}
+  {field && !hasIntro && <SectionPlaceholder message="Add a heading or introduction for the contact form." />}
   {copyText(section.body) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}
   {copyText(section.supportingText) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}><RichCopy value={section.supportingText} /></div>}
-  <Form class="contact-form" data-width={form?.width} aria-labelledby={fieldPrefix + '-heading'}
+  <Form class="contact-form" data-width={form?.width} aria-labelledby={hasHeading ? fieldPrefix + '-heading' : undefined}
+    aria-label={hasHeading ? undefined : 'Contact form'}
     data-tina-field={tinaField(section, 'form') || undefined} {...submission}>
     {!preview && <div hidden><label>Leave this blank <input name="bot-field" /></label></div>}
     <div class="contact-form__row">

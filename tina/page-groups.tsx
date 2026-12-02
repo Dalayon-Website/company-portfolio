@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { FieldsBuilder, Input, Select, useCMS, type AnyField, type FieldRenderProps, type Form } from 'tinacms';
-import { contentPath, footerDocument, headerDocument, templatePreviewPath } from '../src/lib/editor-pages';
+import { createPortal } from 'react-dom';
+import { FieldMeta, FieldsBuilder, Input, Select, useCMS, type AnyField, type FieldRenderProps, type Form, type TinaCMS } from 'tinacms';
+import { contentPath, footerDocument, headerDocument, homeDocument, settingsDocument, templatePreviewPath } from '../src/lib/editor-pages';
 import { getHeroImagePosition } from '../src/lib/page-sections';
 import { normalizeSectionPadding, sectionPaddingMax, sectionPaddingNames, sectionTypographyNames } from '../src/lib/section-layout';
 import { sectionImagePath } from '../src/lib/section-media';
 import { editorTemplateUrl, navigateEditorPage, useEditorPages } from './editor-pages';
 import { sameEditorValue } from './preview-history';
 import { VisibilityBadge } from './publishing-status';
-import { Chevron, Disclosure, outlineItemLabel, SectionOutline, showSectionField, useDisclosureState } from './section-outline';
-import { outlineStyles } from './section-outline-styles';
+import { PublishPanel } from './publish-panel';
+import { Chevron, Disclosure, outlineItem, outlineItemLabel, SectionOutline, showSectionField, toggleSelectedOutlineActions, useDisclosureState } from './section-outline';
+import { OutlineIcon, type OutlineIconName } from './outline-icons';
+import { captureSettingsPanel, hasRetainedSettings, holdEditorOutline, revealEditorOutline, revealEditorSettings } from './outline-transition';
 import { attachPreviewHover, attachPreviewSelection } from './preview-selection';
 
 const pageGroupLabels = ['Header', 'Template', 'Footer'] as const;
@@ -16,6 +19,10 @@ const pageGroupIslands = {
   Header: ['header-group'],
   Template: ['home', 'site-page', 'project', 'blog'],
   Footer: ['footer-group'],
+};
+const globalSettingsIcons: Partial<Record<string, OutlineIconName>> = {
+  brand: 'image', seo: 'document', removedArticleCategories: 'article', colors: 'icon',
+  typography: 'text', layout: 'rows', buttons: 'button', navigation: 'mail',
 };
 
 export function pageGroupLabel(formId: unknown) {
@@ -68,18 +75,76 @@ function usePreviewHover(forms: { tinaForm: Form }[]) {
 }
 
 type GroupDraft = { values?: Record<string, unknown> };
-type OutlineSelection = { formId: string; path: string };
 let previewState: {
-  route: string; drafts: Map<string, GroupDraft>; disclosures: Map<string, boolean>; selection?: OutlineSelection;
+  route: string; drafts: Map<string, GroupDraft>; disclosures: Map<string, boolean>; outlineScroll: number;
 } | undefined;
+let lastOutlinePage: string | undefined;
 
 function getPreviewState(route: string) {
-  if (previewState?.route !== route) previewState = { route, drafts: new Map(), disclosures: new Map() };
+  if (previewState?.route !== route) previewState = { route, drafts: new Map(), disclosures: new Map(), outlineScroll: 0 };
   return previewState;
+}
+
+function revealPanelContent(content: HTMLElement | null) {
+  if (!content || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const animation = content.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  return () => animation.cancel();
+}
+
+function useOutlineSlot(state: ReturnType<typeof getPreviewState>, cms: TinaCMS, activeFormId: string | null) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [mounts, setMounts] = useState<{ outline: HTMLDivElement; breadcrumbs?: HTMLDivElement }>();
+  const slot = mounts?.outline;
+
+  useLayoutEffect(() => {
+    const form = anchor.current?.closest('[data-test^="form:"]');
+    const editor = form?.parentElement;
+    if (!editor || !state.route.startsWith('#/~/')) return;
+
+    // Keep Tina's form and its field popovers together. Only the outline gets its own scroll area.
+    const mount = document.createElement('div');
+    mount.className = 'dalayon-outline-slot';
+    editor.before(mount);
+    editor.classList.add('dalayon-editor-form');
+
+    const nativeBreadcrumb = editor.parentElement?.querySelector(':scope > div > nav[data-slot="breadcrumb"]');
+    let breadcrumbs: HTMLDivElement | undefined;
+    if (nativeBreadcrumb) {
+      breadcrumbs = document.createElement('div');
+      breadcrumbs.className = 'dalayon-breadcrumb-slot';
+      nativeBreadcrumb.before(breadcrumbs);
+    }
+    setMounts({ outline: mount, breadcrumbs });
+    return () => {
+      if (mount.isConnected) {
+        state.outlineScroll = mount.scrollTop;
+        const nextId = cms.state.activeFormId;
+        // Tina's preview inspector can select a group without going through the outline.
+        if (nextId && nextId !== activeFormId && state.route === window.location.hash && pageGroupLabel(nextId)) {
+          const next = cms.state.forms.find(({ tinaForm }) => tinaForm.id === nextId);
+          if (next) prepareGroupSelection(state.route, next.tinaForm, next.activeFieldName, mount);
+        }
+      }
+      editor.classList.remove('dalayon-editor-form');
+      mount.remove();
+      breadcrumbs?.remove();
+    };
+  }, [activeFormId, cms, state]);
+
+  useLayoutEffect(() => {
+    if (!slot) return;
+    slot.scrollTop = state.outlineScroll;
+    const scroll = () => { state.outlineScroll = slot.scrollTop; };
+    slot.addEventListener('scroll', scroll, { passive: true });
+    return () => slot.removeEventListener('scroll', scroll);
+  }, [slot, state]);
+
+  return { anchor, slot, breadcrumbSlot: mounts?.breadcrumbs };
 }
 
 export function keepGroupDraft(form: Form) {
   if (typeof window === 'undefined' || !window.location.hash.startsWith('#/~/')) return form;
+  batchFieldMetadata(form);
   const { drafts } = getPreviewState(window.location.hash);
   const path = String(form.id);
   const previous = drafts.get(path)?.values;
@@ -103,6 +168,30 @@ export function keepGroupDraft(form: Form) {
   return form;
 }
 
+function batchFieldMetadata(form: Form) {
+  const finalForm = form.finalForm;
+  const setFieldData = form.mutators.setFieldData;
+  const pending = new Map<string, Record<string, unknown>>();
+
+  // Tina writes metadata for each field after rendering. Validate the form once for the whole update.
+  form.mutators.setFieldData = (name: string, data: Record<string, unknown>) => {
+    if (!pending.size) queueMicrotask(() => {
+      const updates = Array.from(pending);
+      pending.clear();
+      finalForm.batch(() => {
+        const wasPaused = finalForm.isValidationPaused();
+        if (!wasPaused) finalForm.pauseValidation();
+        try {
+          for (const [field, metadata] of updates) setFieldData(field, metadata);
+        } finally {
+          if (!wasPaused) finalForm.resumeValidation();
+        }
+      });
+    });
+    pending.set(name, { ...pending.get(name), ...data });
+  };
+}
+
 function PageControls() {
   const cms = useCMS();
   const { forms, activeFormId } = cms.state;
@@ -110,23 +199,37 @@ function PageControls() {
   const pages = useEditorPages();
   const state = getPreviewState(window.location.hash);
   const { disclosures } = state;
-  const [selected, setSelected] = useState(state.selection);
+  const { anchor, slot, breadcrumbSlot } = useOutlineSlot(state, cms, activeFormId);
+  const outlineContent = useRef<HTMLDivElement>(null);
   const template = findTemplateForm(forms);
   const templateId = template?.tinaForm.id;
   const templateUrl = editorTemplateUrl(window.location.hash);
+
+  useLayoutEffect(() => {
+    const content = outlineContent.current;
+    if (!slot?.isConnected || content?.parentElement !== slot) return;
+    const revealed = revealEditorOutline(state.route, content, activeFormId, Boolean(templateId));
+    if (!templateId) return;
+    const changedPage = lastOutlinePage !== undefined && lastOutlinePage !== templateUrl;
+    lastOutlinePage = templateUrl;
+    if (!revealed && changedPage) return revealPanelContent(content);
+  }, [activeFormId, slot, state.route, templateId, templateUrl]);
+
   const activePage = typeof templateId === 'string' ? contentPath(templateId) : pages?.find(({ url }) => url === templateUrl)?.path;
+  const activeForm = forms.find(({ tinaForm }) => tinaForm.id === activeFormId);
+  const pageName = pages?.find(({ path }) => path === activePage)?.name;
   const hasUnsavedChanges = () => forms.some(({ tinaForm }) => tinaForm.dirty);
   const caseStudies = pages?.filter(({ url }) => url.startsWith('/_cms/work/')) ?? [];
   const blogPosts = pages?.filter(({ url }) => url.startsWith('/_cms/blog/')) ?? [];
   const sitePages = pages?.filter(({ url }) => url === '/_cms/home' || url.startsWith('/_cms/pages/')) ?? [];
   const groups = pageGroupLabels.map((label) => {
-    const form = (label === 'Template' ? template : forms.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === label))?.tinaForm;
+    const entry = label === 'Template' ? template : forms.find(({ tinaForm }) => pageGroupLabel(tinaForm.id) === label);
+    const form = entry?.tinaForm;
     return {
       label, form,
-      selectedPath: selected && selected.formId === form?.id && form.id === activeFormId ? selected.path : undefined,
-      selectFallback: label === 'Template' && !form
-        ? () => navigateEditorPage({ url: templateUrl }, hasUnsavedChanges(), { reloadCurrent: true })
-        : undefined,
+      selectedPath: form && form.id === activeFormId ? sectionPanelPath(editorFieldPath(form, entry?.activeFieldName)) ?? undefined : undefined,
+      selectGroup: form ? () => select(form, '') : label === 'Template'
+        ? () => navigateEditorPage({ url: templateUrl }, hasUnsavedChanges(), { reloadCurrent: true }) : undefined,
     };
   });
   const publishedPaths = pages && new Set(pages.flatMap(({ publishedUrl }) => publishedUrl ? [publishedUrl] : []));
@@ -135,21 +238,21 @@ function PageControls() {
 
   const select = (form: Form, fieldName?: string) => {
     if (fieldName === undefined && activeFormId === form.id) return;
-    if (fieldName === '' && selected) {
-      state.selection = undefined;
-      setSelected(undefined);
+    if (activeFormId !== form.id) {
+      const currentField = forms.find(({ tinaForm }) => tinaForm.id === form.id)?.activeFieldName;
+      prepareGroupSelection(state.route, form, fieldName ?? currentField, slot);
     }
     cms.dispatch(fieldName === undefined
       ? { type: 'forms:set-active-form-id', value: form.id }
       : { type: 'forms:set-active-field-name', value: { formId: form.id, fieldName } });
   };
 
-  return (
-    <div className="mb-4 w-full">
+  const outline = (
+    <div ref={outlineContent} className="dalayon-page-controls w-full">
       {pages && pages.length > 0 && (
         <label className="dalayon-outline-page w-full">
           Page
-          <select className="w-full rounded border border-gray-200 bg-white px-3 py-2" value={activePage ?? ''}
+          <select className="w-full rounded border border-gray-200 bg-white" value={activePage ?? ''}
             onChange={(event) => {
               const page = pages.find(({ path }) => path === event.target.value);
               if (!page || page.path === activePage) return;
@@ -177,15 +280,107 @@ function PageControls() {
         <PageSettings key={templateId} form={template.tinaForm} active={activeFormId === templateId} disclosures={disclosures}
           activeFieldName={template.activeFieldName} openTemplate={() => select(template.tinaForm, pageSettingsPath)} />
       )}
+      <PublishPanel template={template?.tinaForm} header={groups[0].form} footer={groups[2].form}
+        pages={pages} path={activePage} select={select} navigate={(url) => navigateEditorPage({ url }, hasUnsavedChanges())} />
       <SectionOutline key={state.route} groups={groups} activeFormId={activeFormId} publishedPaths={publishedPaths}
         automaticHeaderLinks={automaticHeaderLinks} disclosures={disclosures} select={select} />
     </div>
   );
+  return <>
+    <span ref={anchor} hidden />
+    {slot ? createPortal(outline, slot) : state.route.startsWith('#/~/') ? null : outline}
+    {breadcrumbSlot && activeForm && createPortal(
+      <EditorBreadcrumbs form={activeForm.tinaForm} fieldName={activeForm.activeFieldName} pageName={pageName} select={select} />,
+      breadcrumbSlot,
+    )}
+  </>;
 }
 
 const pageSettingsPath = '_pageSettings';
 const pageControlsField: AnyField = { name: '_pageControls', component: PageControls };
+const globalSettingsControlsField: AnyField = { name: '_globalSettingsControls', component: GlobalSettingsControls };
 const settingsHeaderField: AnyField = { name: '_settingsHeader', component: SettingsHeader };
+const settingsPanelField: AnyField = { name: '_settingsPanel', component: SectionSettingsPanel };
+const settingsDescriptionField: AnyField = { name: '_settingsDescription', component: ({ field }: { field: AnyField }) => (
+  <p className="dalayon-setting-help dalayon-settings-description">{field.description}</p>
+) };
+
+type SettingsPanel = { path: string; header: AnyField; fields: AnyField[]; activeFieldName?: string | null };
+type SettingsPanelField = AnyField & { panel?: SettingsPanel };
+
+function prepareGroupSelection(route: string, form: Form, fieldName?: string | null, outline?: HTMLElement) {
+  if (!route.startsWith('#/~/_cms/')) return;
+  const opensSettings = form.getActiveField(fieldName ?? '').fields.some((field) =>
+    field.name === settingsPanelField.name && Boolean((field as SettingsPanelField).panel));
+  holdEditorOutline(route, { id: form.id, opensSettings }, outline);
+}
+
+export function getEditorSettingsFields(form: Form, name: string): AnyField[] {
+  const { fields } = form.getActiveField(name);
+  const settings = fields.find((field) => field.name === settingsPanelField.name) as SettingsPanelField | undefined;
+  return settings?.panel?.fields ?? fields;
+}
+
+export function withGlobalSettingsControls(form: Form) {
+  const getActiveField = form.getActiveField.bind(form);
+  form.getActiveField = (fieldName) => {
+    if (typeof window === 'undefined' || !window.location.hash.startsWith('#/~/_cms/settings')) return getActiveField(fieldName);
+    const categoryPath = fieldName?.split('.')[0];
+    const category = form.fields.find(({ name }) => name === categoryPath);
+    if (!category) return { ...form, fields: [globalSettingsControlsField, settingsPanelField] };
+
+    const group = getActiveField(category.name);
+    const header = { ...settingsHeaderField, label: category.label, panelPath: null, icon: globalSettingsIcons[category.name] };
+    const fields = inlineSettingsFields(group.fields, { panelPath: category.name, activePath: fieldName, visualPanel: true });
+    if (category.description) fields.unshift({ ...settingsDescriptionField, description: category.description });
+    const panel: SettingsPanel = { path: category.name, header, fields, activeFieldName: fieldName };
+    return { ...group, fields: [globalSettingsControlsField, { ...settingsPanelField, panel }] };
+  };
+  return form;
+}
+
+function GlobalSettingsControls({ tinaForm }: { tinaForm: Form }) {
+  const cms = useCMS();
+  const { activeFormId, forms } = cms.state;
+  const state = getPreviewState(window.location.hash);
+  const { anchor, slot, breadcrumbSlot } = useOutlineSlot(state, cms, activeFormId);
+  const content = useRef<HTMLDivElement>(null);
+  const fieldName = forms.find(({ tinaForm: form }) => form.id === tinaForm.id)?.activeFieldName;
+  const selected = fieldName?.split('.')[0];
+  const select = (form: Form, field = '') => {
+    cms.dispatch({ type: 'forms:set-active-field-name', value: { formId: form.id, fieldName: field } });
+  };
+
+  useLayoutEffect(() => {
+    if (slot?.isConnected && content.current?.parentElement === slot) {
+      revealEditorOutline(state.route, content.current, activeFormId, true);
+    }
+  }, [activeFormId, slot, state.route]);
+
+  return <>
+    <span ref={anchor} hidden />
+    {slot && createPortal(
+      <div ref={content} className="dalayon-page-controls w-full">
+        <nav className="dalayon-outline" aria-label="Settings categories">
+          <div className="dalayon-outline-body dalayon-global-settings-list">
+            <ul className="dalayon-outline-list">
+              {tinaForm.fields.map(({ name, label }) => (
+                <li key={name} className="dalayon-outline-row" data-selected={selected === name}>
+                  <button type="button" className="dalayon-outline-edit" aria-current={selected === name || undefined}
+                    onClick={() => select(tinaForm, name)}>
+                    <OutlineIcon name={globalSettingsIcons[name] ?? 'section'} />
+                    <span>{label || name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </nav>
+      </div>, slot,
+    )}
+    {breadcrumbSlot && createPortal(<EditorBreadcrumbs form={tinaForm} fieldName={fieldName} select={select} />, breadcrumbSlot)}
+  </>;
+}
 
 function findTemplateForm<T extends { tinaForm: Form }>(forms: T[]) {
   const { hash } = window.location;
@@ -205,18 +400,172 @@ function isWithin(path: string | null | undefined, parent: string) {
   return path === parent || path?.startsWith(parent + '.') === true;
 }
 
+function sectionPanelPath(path?: string | null) {
+  return path?.match(/^sections\.\d+(?:\.[^.]+\.\d+)*(?=\.|$)/)?.[0] ?? null;
+}
+
+function editorFieldPath(form: Form, path: string | null = null) {
+  const sections = form.values?.sections;
+  if (path === 'body' && form.fields.some(({ name, type }) => name === 'body' && type === 'rich-text')) {
+    const index = Array.isArray(sections) ? sections.findIndex((section) => section?._template === 'story') : -1;
+    return index < 0 ? null : 'sections.' + index;
+  }
+  const match = path?.match(/^sections\.(\d+)\.(links|text)$/);
+  if (!match) return path;
+  const section = sections?.[Number(match[1])];
+  if (match[2] === 'links' && section?._template === 'header') return 'sections.' + match[1] + '.menu';
+  if (match[2] === 'text' && section?._template === 'announcement' && section.messages?.[0]) {
+    return 'sections.' + match[1] + '.messages.0.text';
+  }
+  return path;
+}
+
+function EditorBreadcrumbs({ form, fieldName, pageName, select }: {
+  form: Form; fieldName?: string | null; pageName?: string; select: (form: Form, fieldName?: string) => void;
+}) {
+  const subscribe = useCallback((refresh: () => void) => form.subscribe(refresh, { values: true }), [form]);
+  const values = useSyncExternalStore(subscribe, () => form.values);
+  const group = pageGroupLabel(form.id);
+  const pageTitle = typeof values?.title === 'string' ? values.title.trim() : '';
+  const isHome = contentPath(form.id) === homeDocument;
+  const isGlobal = contentPath(form.id) === settingsDocument;
+  const documentLabel = isHome ? 'Home' : pageTitle || pageName || 'Page';
+  const rootLabel = group === 'Template' ? documentLabel : group || (isGlobal ? 'Global Settings' : 'Page');
+  const trail = [{ path: '', label: rootLabel }];
+  const activePath = editorFieldPath(form, fieldName);
+  const itemPath = sectionPanelPath(activePath);
+
+  if (isGlobal) {
+    const category = form.fields.find(({ name }) => name === activePath?.split('.')[0]);
+    if (category) trail.push({ path: category.name, label: typeof category.label === 'string' ? category.label : category.name });
+  } else if (itemPath) {
+    const parts = itemPath.split('.');
+    for (let depth = 2; depth <= parts.length; depth += 2) {
+      const path = parts.slice(0, depth).join('.');
+      const label = outlineItemLabel(form, path);
+      if (label) trail.push({ path, label });
+    }
+  } else if (isWithin(activePath, 'seo')) {
+    const label = form.fields.find(({ name }) => name === 'seo')?.label;
+    trail.push({ path: 'seo', label: typeof label === 'string' ? label : 'SEO' });
+  } else if (group === 'Template' && activePath && !isWithin(activePath, 'sections')) {
+    trail.push({ path: pageSettingsPath, label: 'Page settings' });
+  }
+
+  const current = trail[trail.length - 1];
+  const currentLabel = useRef<HTMLSpanElement>(null);
+  const pendingFocus = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    if (pendingFocus.current !== current.path) return;
+    pendingFocus.current = undefined;
+    currentLabel.current?.focus({ preventScroll: true });
+  }, [current.path]);
+
+  return (
+    <nav className="dalayon-breadcrumbs" aria-label="Breadcrumb">
+      <ol>
+        {trail.slice(0, -1).map(({ path, label }, index) => (
+          <li key={path}>
+            {index > 0 && <span className="dalayon-breadcrumb-separator" aria-hidden="true">/</span>}
+            <button type="button" aria-label={'Back to ' + label} onClick={() => {
+              pendingFocus.current = path;
+              select(form, path);
+            }}>{label}</button>
+          </li>
+        ))}
+        <li className="dalayon-breadcrumb-current">
+          <span ref={currentLabel} aria-current="location" tabIndex={-1}>{current.label}</span>
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
 type InlineSettings = {
   panelPath: string;
   activePath?: string | null;
+  visualPanel: boolean;
   headerIndex?: number;
   hero?: boolean;
   featuredWork?: boolean;
   blogPosts?: boolean;
+  gallery?: boolean;
   slideIndex?: number;
 };
 
 function inlineSettingsFields(fields: AnyField[], settings: InlineSettings) {
-  return fields.map((field) => isSettingsGroup(field) ? { ...field, component: SettingsAccordion, settings } : field);
+  return fields.map((field) => isSettingsGroup(field)
+    ? { ...field, component: SectionSettingsGroup, settings }
+    : settings.visualPanel ? compactSettingsField(field) : field);
+}
+
+function needsMountedValidation(field: AnyField): boolean {
+  const templates: Record<string, { fields: AnyField[] }> = field.templates ?? {};
+  return Boolean(field.required || field.validate || field.fields?.some(needsMountedValidation) ||
+    Object.values(templates).some(({ fields }) => fields.some(needsMountedValidation)));
+}
+
+export function EditorSettingsFields(props: React.ComponentProps<typeof FieldsBuilder>) {
+  const [ready, setReady] = useState(false);
+
+  // The child FieldsBuilder populates its field plugins in its mount effect.
+  useEffect(() => { setReady(true); }, []);
+
+  return <>
+    {!ready && <p className="dalayon-settings-loading" role="status">Loading settings…</p>}
+    <FieldsBuilder {...props} activeFieldName={ready ? props.activeFieldName : undefined} />
+  </>;
+}
+
+const segmentedSettingNames = new Set([
+  'direction', 'horizontal', 'vertical', 'alignment', 'mobileAlignment', 'horizontalPosition', 'verticalPosition',
+  'contentPosition', 'controlsPosition', 'headerWidth', 'sectionWidth', 'mobileColumns', 'galleryMobileColumns', 'mode',
+]);
+
+type SettingOption = { value: string; label: string };
+
+function compactSettingsField(field: AnyField) {
+  const name = field.name.slice(field.name.lastIndexOf('.') + 1);
+  if (field.component !== 'select' || field.required || !segmentedSettingNames.has(name) ||
+    !Array.isArray(field.options) || field.options.length < 2 || field.options.length > 3) return field;
+
+  const options: SettingOption[] = field.options.map((option) => typeof option === 'string' ? { label: option, value: option } : option);
+  if (options.some(({ value, label }) => typeof value !== 'string' || typeof label !== 'string' ||
+    label.length > (options.length === 2 ? 12 : 8))) return field;
+  return { ...field, component: SegmentedSetting, options };
+}
+
+function SegmentedSetting({ field, input, meta, tinaForm }: FieldRenderProps<string, HTMLInputElement> & {
+  field: AnyField & { options: SettingOption[] }; tinaForm: Form;
+}) {
+  const labelId = useId();
+  const descriptionId = useId();
+  const choices = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!field.experimental_focusIntent) return;
+    const radio = choices.current?.querySelector<HTMLInputElement>('input:checked') ?? choices.current?.querySelector('input');
+    radio?.focus();
+  }, [field.experimental_focusIntent]);
+
+  return (
+    <FieldMeta name={input.name} tinaForm={tinaForm} field={field} label={false} error={meta.error} margin={false}>
+      <div className="dalayon-setting-row">
+        <span id={labelId} className="dalayon-setting-label">{field.label || input.name}</span>
+        <div className="dalayon-setting-segments" ref={choices} role="radiogroup" aria-labelledby={labelId}
+          aria-describedby={field.description ? descriptionId : undefined}>
+          {field.options.map(({ label, value }) => (
+            <label key={value}>
+              <input type="radio" name={input.name} value={value} checked={input.value === value}
+                onFocus={input.onFocus} onBlur={input.onBlur} onChange={() => input.onChange(value)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        {field.description && <p id={descriptionId} className="dalayon-setting-help">{field.description}</p>}
+      </div>
+    </FieldMeta>
+  );
 }
 
 function editorSettingsGroup(panelPath: string, name: string, label: string, leadingFields: AnyField[], defaultOpen = false) {
@@ -294,6 +643,7 @@ const sectionSettingsOrder: Record<string, string[]> = {
   announcement: ['rotation', '_appearance', '_typography', '_padding'],
   footer: ['_content', '_links', 'sectionWidth', 'contentGap', '_appearance', '_typography', '_padding'],
   contact: ['_content', 'form', '_links', 'layout', '_typography', '_padding'],
+  newsletter: ['_content', 'signup', '_button', 'layout', '_typography', 'colors', '_padding'],
   posts: ['blogCategoryFilter', '_content', 'layout', 'blogCard', '_typography', 'colors', '_padding'],
   video: ['video', 'videoCaption', '_content', 'layout', '_typography', 'colors', '_padding'],
   work: ['projectCategoryFilter', '_content', 'layout', '_typography', '_padding'],
@@ -318,11 +668,13 @@ function organizeEditorFields(fields: AnyField[], panelPath: string, template?: 
   }
   fields = fields.map((field) => field.name === panelPath + '.layout' && isSettingsGroup(field)
     ? { ...field, fields: orderSettings(field.fields,
-      ['projectLayout', 'blogLayout', 'blogMobileCarousel', 'desktopColumns', 'mobileColumns', 'projectLimit',
+      ['galleryLayout', 'galleryDesktopColumns', 'galleryMobileColumns', 'galleryColumnGap', 'galleryImageRatio', 'galleryIcon', 'galleryIconShape',
+        'projectLayout', 'blogLayout', 'blogMobileCarousel', 'desktopColumns', 'mobileColumns', 'projectLimit',
         'showColumnHeading', 'columnAlignment', 'mobileColumnAlignment', 'columnVerticalAlignment', 'columnGap', 'columnRowGap', 'columnAppearance',
         'blogMobileCardSize', 'blogColumnGap', 'blogRowGap', 'blogCarouselIcon', 'blogCarouselIconShape',
         'showRowHeading', 'rowOrder', 'rowMobileOrder', 'rowImageWidth', 'rowImageRatio', 'rowAlignment',
         'mobileRowAlignment', 'rowVerticalAlignment', 'rowGap', 'rowMediaGap',
+        'newsletterLayout', 'newsletterAlignment', 'mobileNewsletterAlignment', 'newsletterGap',
         'marqueeDirection', 'marqueeSpeed', 'marqueeGap', 'showMarqueeHeading', 'openFirstQuestion', 'showQuestionBorders',
         'imagePosition', 'mobileImagePosition', 'direction', 'alignment', 'mobileAlignment', 'imageRatio', 'columnContentGap', 'horizontalPosition',
         'verticalPosition', 'mediaWidth', 'contentGap', 'sectionWidth', 'minimumHeight']) } : field);
@@ -356,21 +708,25 @@ function PaddingRange({ field, input }: FieldRenderProps<number, HTMLInputElemen
   const label = typeof field.label === 'string' ? field.label : 'Padding';
   const pixels = normalizeSectionPadding(input.value);
   const bounds = { min: 0, max: sectionPaddingMax, step: 1 };
+  const rangeId = input.name + '.range';
 
   return (
-    <div className="dalayon-padding-field">
+    <div className="dalayon-setting-row dalayon-padding-field">
+      <label className="dalayon-setting-label" htmlFor={rangeId}>{label}</label>
       <div className="dalayon-padding-range">
-        <input type="range" {...bounds} name={input.name + '.range'} value={pixels}
-          aria-label={label} aria-valuetext={pixels + ' pixels'} onFocus={input.onFocus} onBlur={input.onBlur}
+        <input type="range" {...bounds} id={rangeId} name={rangeId} value={pixels}
+          aria-valuetext={pixels + ' pixels'} onFocus={input.onFocus} onBlur={input.onBlur}
           onChange={(event) => input.onChange(event.currentTarget.valueAsNumber)} />
-        <Input type="number" {...bounds} name={input.name} value={draft ?? pixels} aria-label={label + ' in pixels'}
-          onFocus={input.onFocus} onBlur={(event) => { setDraft(null); input.onBlur(event); }}
-          onChange={(event) => {
-            const { value, valueAsNumber } = event.currentTarget;
-            setDraft(value);
-            if (Number.isFinite(valueAsNumber)) input.onChange(normalizeSectionPadding(valueAsNumber));
-          }} />
-        <span aria-hidden="true">px</span>
+        <div className="dalayon-padding-value">
+          <Input type="number" {...bounds} name={input.name} value={draft ?? pixels} aria-label={label + ' in pixels'}
+            onFocus={input.onFocus} onBlur={(event) => { setDraft(null); input.onBlur(event); }}
+            onChange={(event) => {
+              const { value, valueAsNumber } = event.currentTarget;
+              setDraft(value);
+              if (Number.isFinite(valueAsNumber)) input.onChange(normalizeSectionPadding(valueAsNumber));
+            }} />
+          <span aria-hidden="true">px</span>
+        </div>
       </div>
     </div>
   );
@@ -420,22 +776,15 @@ export function withPageControls(form: Form) {
   // Tina uses the resolved field group for its fields, focus, and breadcrumbs.
   form.getActiveField = (fieldName) => {
     const sections = form.values?.sections;
-    const storyIndex = bodyField && Array.isArray(sections)
-      ? sections.findIndex((section) => section?._template === 'story')
-      : -1;
-    const storyPath = storyIndex >= 0 ? 'sections.' + storyIndex : null;
-    let activePath = fieldName === 'body' && bodyField ? storyPath : fieldName;
+    const visualEditor = typeof window !== 'undefined' && window.location.hash.startsWith('#/~/');
+    const activePath = editorFieldPath(form, fieldName);
     const sectionPath = activePath?.match(/^sections\.(\d+)(?:\.|$)/);
     const sectionRoot = sectionPath ? 'sections.' + sectionPath[1] : null;
     const section = sectionPath && sections?.[Number(sectionPath[1])];
     const headerPath = section?._template === 'header' ? sectionRoot : null;
     const heroPath = section?._template === 'hero' ? sectionRoot : null;
     const heroButtonPaths = heroPath ? ['buttonLabel', 'primaryHref', 'buttonStyle'].map((name) => heroPath + '.' + name) : [];
-    if (headerPath && fieldName === headerPath + '.links') activePath = headerPath + '.menu';
-    if (sectionRoot && section?._template === 'announcement' && section.messages?.[0] && fieldName === sectionRoot + '.text') {
-      activePath = sectionRoot + '.messages.0.text';
-    }
-    const panelPath = activePath?.match(/^sections\.\d+(?:\.[^.]+\.\d+)*(?=\.|$)/)?.[0] ?? null;
+    const panelPath = sectionPanelPath(activePath);
     const blockRoot = panelPath !== sectionRoot ? panelPath : null;
     // A click in the preview can target a field inside an accordion.
     const panel = panelPath && activePath !== panelPath ? getActiveField(panelPath) : null;
@@ -444,7 +793,7 @@ export function withPageControls(form: Form) {
     const group = showPanel && panel ? panel : getActiveField(activePath === pageSettingsPath ? '' : activePath);
     const fieldRoot = activePath?.split('.')[0];
     if ((fieldRoot === 'sections' || fieldRoot === 'seo') && group !== form) {
-      let fields = bodyField && activePath === storyPath ? [bodyField, ...group.fields] : group.fields;
+      let fields: AnyField[] = bodyField && section?._template === 'story' && activePath === sectionRoot ? [bodyField, ...group.fields] : group.fields;
       if (headerPath && panelPath === headerPath) {
         const linksPath = headerPath + '.links';
         const links = fields.find(({ name }) => name === linksPath);
@@ -457,7 +806,8 @@ export function withPageControls(form: Form) {
           field.name === heroPath + '.buttons' ? { ...field, leadingFields } : field);
       }
       if (section && sectionRoot && panelPath === sectionRoot) {
-        fields = fields.filter(({ name }) => showSectionField(section, name.slice(sectionRoot.length + 1)));
+        fields = fields.filter(({ name, type, list }) => showSectionField(section, name.slice(sectionRoot.length + 1)) &&
+          !(visualEditor && type === 'object' && list));
         fields = sectionPaddingFields(fields, sectionRoot, section._template);
         if (section._template === 'slideshow') fields = slideshowSettingsFields(fields, sectionRoot);
       }
@@ -467,28 +817,32 @@ export function withPageControls(form: Form) {
       const slideSelection = carousel && slide ? slide[1] + '.' + slide[3] : undefined;
       const template = panelPath === sectionRoot ? section?._template : carousel === 'slideshow' ? 'slide' : undefined;
       if (panelPath) fields = inlineSettingsFields(organizeEditorFields(fields, panelPath, template), {
-        panelPath, activePath, headerIndex: headerPath && sectionPath ? Number(sectionPath[1]) : undefined,
+        panelPath, activePath, visualPanel: visualEditor, headerIndex: headerPath && sectionPath ? Number(sectionPath[1]) : undefined,
         hero: heroPath === panelPath,
         featuredWork: template === 'work',
         blogPosts: template === 'posts',
+        gallery: template === 'gallery',
         slideIndex: carousel === 'slideshow' && slide ? Number(slide[3]) : undefined,
       });
-      return { ...group, fields: [{ ...settingsHeaderField, label: group.label, panelPath, carousel, slideSelection }, ...fields] };
+      const header = { ...settingsHeaderField, label: group.label, panelPath, carousel, slideSelection };
+      if (!visualEditor) return { ...group, fields: [header, ...fields] };
+      const panel: SettingsPanel = { path: panelPath ?? fieldRoot, header, fields, activeFieldName: fieldName };
+      return { ...group, fields: [pageControlsField, { ...settingsPanelField, panel }] };
     }
     const fields = group === form ? group.fields.slice(sectionIndex + 1).filter((field) => field !== bodyField) : group.fields;
-    return { ...group, fields: [pageControlsField, ...fields] };
+    return { ...group, fields: visualEditor ? [pageControlsField, settingsPanelField, ...fields] : [pageControlsField, ...fields] };
   };
   return form;
 }
 
-function SettingsAccordion({ tinaForm, field }: {
+function SectionSettingsGroup({ tinaForm, field }: {
   tinaForm: Form;
   field: AnyField & { settings: InlineSettings; leadingFields?: AnyField[]; defaultOpen?: boolean; paddingSource?: 'layout' | 'spacing' };
 }) {
   const cms = useCMS();
   const id = useId();
   const { settings } = field;
-  const { panelPath, activePath, headerIndex, slideIndex } = settings;
+  const { panelPath, activePath, headerIndex, slideIndex, visualPanel } = settings;
   const secondRowField = field.name === panelPath + '.layout' ? 'rowDivider'
     : field.name === panelPath + '.colors' ? 'secondRow' : undefined;
   const watchSecondRow = headerIndex !== undefined && secondRowField !== undefined;
@@ -501,14 +855,16 @@ function SettingsAccordion({ tinaForm, field }: {
   const watchHero = ['layout', 'media', 'colors', 'colors.overlay'].includes(heroAccordion);
   const watchFeaturedWork = settings.featuredWork && relativeName === 'layout';
   const watchBlogLayout = settings.blogPosts && relativeName === 'layout';
+  const watchGalleryLayout = settings.gallery && relativeName === 'layout';
   const slideOverlay = slideIndex !== undefined && relativeName === 'overlay';
   const sectionIndex = Number(panelPath.split('.')[1]);
   const { disclosures } = getPreviewState(window.location.hash);
   const targeted = isWithin(activePath, field.name) || field.leadingFields?.some(({ name }) => isWithin(activePath, name)) === true;
   const [open, setOpen] = useDisclosureState(disclosures, 'settings:' + tinaForm.id + ':' + field.name, targeted || field.defaultOpen === true);
-  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || watchFeaturedWork || watchBlogLayout || watchVideo || slideOverlay
+  const [hasOpened, setHasOpened] = useState(open);
+  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || watchFeaturedWork || watchBlogLayout || watchGalleryLayout || watchVideo || slideOverlay
     ? tinaForm.subscribe(refresh, { values: true })
-    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, watchFeaturedWork, watchBlogLayout, watchVideo, slideOverlay, tinaForm]);
+    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, watchFeaturedWork, watchBlogLayout, watchGalleryLayout, watchVideo, slideOverlay, tinaForm]);
   const selection = useSyncExternalStore(subscribe, () => {
     const section = tinaForm.values?.sections?.[sectionIndex];
     if (watchVideo) return section?.video?.source ?? 'auto';
@@ -522,7 +878,8 @@ function SettingsAccordion({ tinaForm, field }: {
     if (watchSecondRow) return tinaForm.values?.sections?.[headerIndex]?.menu?.row;
     if (watchFeaturedWork) return section?.layout?.projectLayout ?? 'grid';
     if (watchBlogLayout) return [section?.layout?.blogLayout || 'grid', section?.layout?.blogMobileCarousel ? 'on' : 'off',
-      section?.layout?.blogCarouselIcon || 'arrows'].join(':');
+      section?.layout?.blogCarouselIcon || 'chevrons'].join(':');
+    if (watchGalleryLayout) return [section?.layout?.galleryLayout || 'grid', section?.layout?.galleryIcon || 'chevrons'].join(':');
     if (heroAccordion === 'layout' || heroAccordion === 'media') return getHeroImagePosition(section?.layout?.imagePosition);
     if (heroAccordion === 'colors') {
       return getHeroImagePosition(section?.layout?.imagePosition) === 'banner' &&
@@ -534,11 +891,15 @@ function SettingsAccordion({ tinaForm, field }: {
   });
 
   useEffect(() => {
-    if (targeted) setOpen(true);
+    if (targeted) {
+      setHasOpened(true);
+      setOpen(true);
+    }
   }, [activePath, targeted, setOpen]);
 
   const [autoRotate, navigation, controlsPosition, playPause] = watchPlayback ? String(selection).split(':') : [];
   const [blogLayout, blogMobile, blogIcon] = watchBlogLayout ? String(selection).split(':') : [];
+  const [galleryLayout, galleryIcon] = watchGalleryLayout ? String(selection).split(':') : [];
   const blogCarousel = blogLayout === 'carousel' || blogMobile === 'on';
   const customPadding = paddingSource ? String(selection).split(' ') : [];
   const fields = (field.fields ?? []).filter(({ name }) => {
@@ -553,6 +914,9 @@ function SettingsAccordion({ tinaForm, field }: {
       return controlsPosition !== 'below' && ['both', 'arrows', 'arrows-counter'].includes(navigation);
     }
     if (watchFeaturedWork && (name === 'desktopColumns' || name === 'mobileColumns')) return selection !== 'list';
+    if (watchGalleryLayout && name.startsWith('gallery') && name !== 'galleryLayout') {
+      return galleryLayout === 'carousel' && (name !== 'galleryIconShape' || galleryIcon !== 'none');
+    }
     if (watchBlogLayout) {
       if (name === 'desktopColumns') return blogLayout !== 'editorial';
       if (name === 'mobileColumns') return blogLayout === 'grid' && !blogCarousel;
@@ -572,11 +936,16 @@ function SettingsAccordion({ tinaForm, field }: {
   const leadingFields = (field.leadingFields ?? []).filter(({ name }) => !paddingSource || !name.endsWith('Pixels') ||
     customPadding.includes(name.slice(name.lastIndexOf('.') + 1, -'Pixels'.length)));
   const children = [...leadingFields, ...fields.map((nested) => ({ ...nested, name: field.name + '.' + nested.name }))];
+  // Keep validators registered and preserve fields once used, including their local editing state.
+  const mountFields = !visualPanel || hasOpened || children.some(needsMountedValidation);
+
+  if (visualPanel && children.length === 0) return null;
 
   return (
-    <div className="dalayon-settings-accordion">
+    <div className={visualPanel ? 'dalayon-settings-accordion dalayon-settings-accordion--panel' : 'dalayon-settings-accordion'}>
       <button type="button" className="dalayon-outline-toggle dalayon-settings-accordion-toggle"
         aria-expanded={open} aria-controls={id} onClick={() => {
+          if (!open) setHasOpened(true);
           setOpen(!open);
           if (open && targeted) cms.dispatch({
             type: 'forms:set-active-field-name', value: { formId: tinaForm.id, fieldName: panelPath },
@@ -585,29 +954,113 @@ function SettingsAccordion({ tinaForm, field }: {
         <Chevron /> <strong>{field.label}</strong>
       </button>
       <Disclosure id={id} open={open}>
-        <div className="dalayon-settings-accordion-fields dalayon-section-settings-fields">
-          {field.description && <p>{field.description}</p>}
-          <FieldsBuilder form={tinaForm} fields={inlineSettingsFields(children, settings)}
-            activeFieldName={open ? activePath ?? undefined : undefined} />
-        </div>
+        {mountFields && (
+          <div className={'dalayon-settings-accordion-fields dalayon-section-settings-fields' + (visualPanel ? ' dalayon-panel-group-fields' : '')}>
+            {field.description && <p className="dalayon-setting-help">{field.description}</p>}
+            <EditorSettingsFields form={tinaForm} fields={inlineSettingsFields(children, settings)}
+              activeFieldName={open ? activePath ?? undefined : undefined} />
+          </div>
+        )}
       </Disclosure>
+    </div>
+  );
+}
+
+type SettingsContentsProps = React.PropsWithChildren<{
+  active: boolean; path: string; formId: string; panel: React.RefObject<HTMLDivElement | null>;
+}>;
+type SettingsSnapshot = ReturnType<typeof captureSettingsPanel> | null;
+
+class SettingsContents extends React.Component<SettingsContentsProps, unknown, SettingsSnapshot> {
+  private outgoing?: HTMLElement;
+
+  getSnapshotBeforeUpdate(previous: SettingsContentsProps) {
+    const { active, path, formId, panel } = this.props;
+    if (!active || !previous.active || previous.path === path || hasRetainedSettings(formId) || this.outgoing?.isConnected) return null;
+    return captureSettingsPanel(panel.current) ?? null;
+  }
+
+  componentDidUpdate(_previous: SettingsContentsProps, _state: unknown, reveal?: SettingsSnapshot) {
+    if (!this.props.active) this.outgoing?.remove();
+    else if (reveal) this.outgoing = reveal();
+  }
+
+  componentWillUnmount() { this.outgoing?.remove(); }
+
+  render() { return this.props.children; }
+}
+
+function SectionSettingsPanel({ tinaForm, field }: { tinaForm: Form; field: SettingsPanelField }) {
+  const active = field.panel;
+  const open = Boolean(active);
+  const lastPanel = useRef<SettingsPanel>(undefined);
+  const marker = useRef<HTMLDivElement>(null);
+  const [entered, setEntered] = useState(false);
+  const panel = active ?? (entered ? lastPanel.current : undefined);
+
+  useLayoutEffect(() => {
+    if (active) lastPanel.current = active;
+  }, [active]);
+
+  useLayoutEffect(() => {
+    const content = marker.current;
+    if (!content) return;
+    content.inert = !open;
+    const pane = content.closest('[data-test^="form:"]')?.parentElement;
+    if (!pane) return;
+
+    if (open && !entered) {
+      if (hasRetainedSettings(tinaForm.id) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setEntered(true);
+        return;
+      }
+      // Set the starting position before transitioning Tina's fixed form into view.
+      pane.getBoundingClientRect();
+      const frame = requestAnimationFrame(() => setEntered(true));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    if (open) revealEditorSettings(tinaForm.id);
+    if (!open && entered) {
+      // Keep the outgoing fields in place until the pane finishes moving.
+      const animations = pane.getAnimations();
+      let cancelled = false;
+      void Promise.allSettled(animations.map(({ finished }) => finished)).then(() => {
+        if (cancelled) return;
+        lastPanel.current = undefined;
+        setEntered(false);
+      });
+      return () => { cancelled = true; };
+    }
+  }, [open, entered, tinaForm.id]);
+
+  if (!panel) return null;
+
+  return (
+    <div ref={marker} className="dalayon-settings-panel" data-dalayon-settings-panel={open ? entered ? 'open' : 'opening' : 'closing'}>
+      <SettingsContents active={open && entered} path={panel.path} formId={tinaForm.id} panel={marker}>
+        <EditorSettingsFields form={tinaForm} fields={[{ ...panel.header, panelActive: open }, ...panel.fields]}
+          activeFieldName={active?.activeFieldName ?? undefined} />
+      </SettingsContents>
     </div>
   );
 }
 
 function SettingsHeader({ tinaForm, field }: { tinaForm: Form; field: AnyField }) {
   const cms = useCMS();
-  usePreviewHover(cms.state.forms);
-  const template = findTemplateForm(cms.state.forms);
+  const titleId = useId();
   const header = useRef<HTMLDivElement>(null);
   const panelPath: string | null = field.panelPath;
   const group = pageGroupLabel(tinaForm.id);
+  const visualEditor = window.location.hash.startsWith('#/~/');
+  const panelActive = field.panelActive !== false;
   const carousel: 'announcement' | 'slideshow' | undefined = field.carousel;
   const slideSelection: string | undefined = field.slideSelection;
   const subscribe = useCallback((refresh: () => void) => tinaForm.subscribe(refresh, { values: true }), [tinaForm]);
   const name = useSyncExternalStore(subscribe, () => {
-    return (panelPath && outlineItemLabel(tinaForm, panelPath)) || (typeof field.label === 'string' ? field.label : 'Section');
+    return (panelPath && outlineItemLabel(tinaForm, panelPath)) || (typeof field.label === 'string' ? field.label : 'Settings');
   });
+  const icon = panelPath ? outlineItem(tinaForm, panelPath)?.icon ?? 'section' : field.icon ?? 'document';
   const previewName = useRef(name);
   const preview = useRef<ReturnType<typeof attachPreviewSelection>>(undefined);
 
@@ -617,12 +1070,24 @@ function SettingsHeader({ tinaForm, field }: { tinaForm: Form; field: AnyField }
   }, [name]);
 
   useLayoutEffect(() => {
-    header.current?.scrollIntoView({ block: 'start', inline: 'nearest' });
-  }, []);
+    const form = header.current?.closest('[data-test^="form:"]');
+    const editor = form?.parentElement;
+    if (!editor) return;
+    editor.setAttribute('role', 'complementary');
+    editor.setAttribute('aria-labelledby', titleId);
+    return () => {
+      editor.removeAttribute('role');
+      editor.removeAttribute('aria-labelledby');
+    };
+  }, [titleId]);
+
+  useLayoutEffect(() => {
+    const fields = header.current?.closest('[data-test^="form:"]');
+    if (fields) fields.scrollTop = 0;
+  }, [panelPath]);
 
   useEffect(() => {
-    if (!panelPath || !group) return;
-    getPreviewState(window.location.hash).selection = { formId: tinaForm.id, path: panelPath };
+    if (!panelActive || !panelPath || !group) return;
     const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
     const scope = pageGroupIslands[group].map((name) => `[data-tina-island^="/tina-island/${name}"]`).join(',');
     const suffix = JSON.stringify('.' + panelPath);
@@ -641,7 +1106,8 @@ function SettingsHeader({ tinaForm, field }: { tinaForm: Form; field: AnyField }
       const element = doc.querySelector(selector);
       const box = element?.getBoundingClientRect();
       if (box && (box.bottom <= 0 || box.top >= doc.documentElement.clientHeight)) {
-        element?.scrollIntoView({ block: 'center' });
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        element?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
       }
       preview.current = attachPreviewSelection(doc, selector, previewName.current);
     };
@@ -656,23 +1122,23 @@ function SettingsHeader({ tinaForm, field }: { tinaForm: Form; field: AnyField }
       delete doc.documentElement.dataset[selectionKey];
       doc.dispatchEvent(new Event(selectionEvent));
     };
-  }, [carousel, group, panelPath, slideSelection, tinaForm.id]);
+  }, [carousel, group, panelActive, panelPath, slideSelection, tinaForm.id]);
 
   return (
-    <div ref={header} data-section-settings-header={panelPath ? '' : undefined} className="mb-5 w-full border-b border-gray-200 pb-3">
-      <style>{outlineStyles}</style>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <button type="button" className="rounded px-2 py-1 text-blue-700 hover:bg-gray-100"
-          onClick={() => cms.dispatch({ type: 'forms:set-active-field-name', value: { formId: tinaForm.id, fieldName: '' } })}>
-          <span aria-hidden="true">← </span>Page outline
-        </button>
-        {template && (
-          <button type="button" className="rounded px-2 py-1 text-blue-700 hover:bg-gray-100" onClick={() => cms.dispatch({
-            type: 'forms:set-active-field-name', value: { formId: template.tinaForm.id, fieldName: pageSettingsPath },
-          })}>Page settings</button>
-        )}
-      </div>
-      <h2 className="px-2 text-base font-semibold">{group === 'Footer' || carousel === 'slideshow' ? name : field.label}</h2>
+    <div ref={header} data-section-settings-header="" className="dalayon-settings-header">
+      <OutlineIcon name={icon} />
+      <h2 id={titleId} title={name}>{name}</h2>
+      {visualEditor && panelPath && <button type="button" data-dalayon-settings-actions="" aria-label="Settings actions" title="Settings actions"
+        onClick={(event) => toggleSelectedOutlineActions(event.currentTarget)}>⋯</button>}
+      <button type="button" aria-label="Close settings" title="Close settings" onClick={() => {
+        const selected = document.querySelector<HTMLButtonElement>('.dalayon-outline-edit[aria-current="true"]');
+        cms.dispatch({ type: 'forms:set-active-field-name', value: { formId: tinaForm.id, fieldName: '' } });
+        selected?.focus({ preventScroll: true });
+      }}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
+      </button>
     </div>
   );
 }
@@ -725,7 +1191,7 @@ function PageSettings({ form, active, activeFieldName, openTemplate, disclosures
       <Disclosure id={id} open={expanded}>
         {active && (
           <div className="dalayon-settings-accordion-fields">
-            <FieldsBuilder form={form} fields={fields} activeFieldName={expanded ? activeFieldName ?? undefined : undefined} />
+            <EditorSettingsFields form={form} fields={fields} activeFieldName={expanded ? activeFieldName ?? undefined : undefined} />
           </div>
         )}
       </Disclosure>

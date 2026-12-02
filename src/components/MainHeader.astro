@@ -1,6 +1,7 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
 import SiteLinks from './SiteLinks.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import type { HeaderRowColors, LayoutSection } from '../lib/layout-groups';
 import { getSectionStyles } from '../lib/section-layout';
 import { sectionImagePath } from '../lib/section-media';
@@ -21,9 +22,10 @@ const menuPosition = positions.find((position) => position === menu?.position) ?
 const logo = sectionImagePath(settings.brand?.logo);
 const siteName = getSiteName(settings);
 const links = await getHeaderLinks(section.links);
-const secondRow = links.length > 0 && menu?.row === 'bottom';
-const collapsible = links.length > 0 && menu?.mobile === 'collapsible';
 const menuField = tinaField(section, 'links') || undefined;
+const showMenu = links.length > 0 || Boolean(menuField);
+const secondRow = showMenu && menu?.row === 'bottom';
+const collapsible = links.length > 0 && menu?.mobile === 'collapsible';
 
 function rowStyles(colors?: HeaderRowColors | null) {
   return {
@@ -50,19 +52,19 @@ for (const [device, size] of [['desktop', settings.brand?.logoHeightDesktop], ['
     <div class="site-header__row">
       {positions.map((position) => {
         const showLogo = logoPosition === position;
-        const showMenu = links.length > 0 && !secondRow && menuPosition === position;
-        return (showLogo || showMenu) && (
+        const showMenuInSlot = showMenu && !secondRow && menuPosition === position;
+        return (showLogo || showMenuInSlot) && (
           <div class:list={['site-header__slot', 'site-header__slot--' + position]}>
             {showLogo && (
               <a class="wordmark" href="/" data-tina-field={tinaField(settings.brand, 'siteName') || tinaField(section, 'logo') || undefined}>
                 {logo ? <img src={logo} alt={siteName} data-tina-field={tinaField(settings.brand, 'logo') || undefined} /> : siteName}
               </a>
             )}
-            {showMenu && (
+            {showMenuInSlot && (links.length ? (
               <nav class="site-header__links" aria-label="Main" data-tina-field={menuField}>
                 <SiteLinks links={links} />
               </nav>
-            )}
+            ) : <SectionPlaceholder message="Add a navigation link." field={menuField} />)}
           </div>
         );
       })}
@@ -80,9 +82,11 @@ for (const [device, size] of [['desktop', settings.brand?.logoHeightDesktop], ['
     <div class="site-header__second" style={rowStyles(colors?.secondRow)}>
       <div class:list={['site-header__row', { 'site-header__row--divided': layout?.rowDivider }]}>
         <div class:list={['site-header__slot', 'site-header__slot--' + menuPosition]}>
-          <nav class="site-header__links" aria-label="Main" data-tina-field={menuField}>
-            <SiteLinks links={links} />
-          </nav>
+          {links.length ? (
+            <nav class="site-header__links" aria-label="Main" data-tina-field={menuField}>
+              <SiteLinks links={links} />
+            </nav>
+          ) : <SectionPlaceholder message="Add a navigation link." field={menuField} />}
         </div>
       </div>
     </div>

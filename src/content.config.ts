@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { galleryImageRatios, galleryLayouts } from './lib/gallery-layout';
 import { isSitePageSlug } from './lib/site-page-slug';
 
 const photo = z.object({
@@ -47,6 +48,13 @@ const sectionLayout = sectionTypography.extend({
   minimumHeight: z.enum(['auto', 'adapt', 'short', 'medium', 'tall', 'full']).nullish(),
   horizontalPosition: z.enum(['left', 'center', 'right']).nullish(),
   verticalPosition: z.enum(['top', 'center', 'bottom']).nullish(),
+  galleryLayout: z.enum(Object.keys(galleryLayouts) as (keyof typeof galleryLayouts)[]).nullish(),
+  galleryDesktopColumns: z.number().int().min(1).max(8).nullish(),
+  galleryMobileColumns: z.enum(['1', '2']).nullish(),
+  galleryColumnGap: z.number().min(0).max(100).nullish(),
+  galleryImageRatio: z.enum(Object.keys(galleryImageRatios) as (keyof typeof galleryImageRatios)[]).nullish(),
+  galleryIcon: z.enum(['arrows', 'chevrons', 'largeArrows', 'largeChevrons', 'none']).nullish(),
+  galleryIconShape: z.enum(['none', 'circle', 'square']).nullish(),
   blogLayout: z.enum(['grid', 'editorial', 'carousel']).nullish(),
   blogMobileCarousel: z.boolean().nullish(),
   blogMobileCardSize: z.enum(['wide', 'compact']).nullish(),
@@ -67,6 +75,10 @@ const sectionLayout = sectionTypography.extend({
   rowGap: z.number().min(0).max(100).nullish(),
   rowMediaGap: z.number().min(0).max(100).nullish(),
   showRowHeading: z.boolean().nullish(),
+  newsletterLayout: z.enum(['stacked', 'split']).nullish(),
+  newsletterAlignment: horizontalAlignment,
+  mobileNewsletterAlignment: horizontalAlignment,
+  newsletterGap: z.number().min(0).max(100).nullish(),
   marqueeDirection: z.enum(['left', 'right']).nullish(),
   marqueeSpeed: z.enum(['slow', 'standard', 'fast']).nullish(),
   marqueeGap: z.number().min(0).max(100).nullish(),
@@ -117,13 +129,26 @@ const multirowCard = contentCard.extend({
 
 const pageSection = z.object({
   _template: z.enum(['hero', 'gallery', 'marquee', 'newsletter', 'posts', 'video', 'faq', 'multicolumn', 'multirow']),
-  heading: z.string().min(1),
+  heading: z.string().nullish(),
   body: z.string().nullish(),
   eyebrow: z.string().nullish(),
   supportingText: z.string().nullish(),
   layout: sectionLayout.nullish(),
   buttonLabel: z.string().nullish(),
-  buttonStyle: z.enum(['primary', 'secondary']).nullish(),
+  buttonStyle: z.enum(['primary', 'secondary', 'plain']).nullish(),
+  signup: z.object({
+    placeholder: z.string().nullish(),
+    widthDesktop: z.number().min(25).max(100).nullish(),
+    widthMobile: z.number().min(25).max(100).nullish(),
+    borderStyle: z.enum(['outline', 'underline', 'none']).nullish(),
+    borderWidth: z.number().min(0).max(4).nullish(),
+    cornerRadius: z.number().min(0).max(100).nullish(),
+    fieldBackground: z.string().nullish(),
+    fieldText: z.string().nullish(),
+    fieldBorder: z.string().nullish(),
+    buttonDisplay: z.enum(['text', 'arrow']).nullish(),
+    integratedButton: z.boolean().nullish(),
+  }).nullish(),
   buttons: z.object({
     secondaryLabel: z.string().nullish(),
     secondaryHref: z.string().nullish(),

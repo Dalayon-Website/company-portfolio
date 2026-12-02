@@ -2,6 +2,7 @@
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
 import SectionPhoto from './SectionPhoto.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import type { PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
@@ -49,7 +50,10 @@ const heading = copyText(section.heading);
 const body = copyText(section.body);
 const supportingText = copyText(section.supportingText);
 const hasContent = Boolean(eyebrow || heading || body || supportingText || button);
-const split = (hasImage || placeholder) && (hasContent || placeholder) && imageWidth !== 'full';
+const field = tinaField(section) || undefined;
+const showImagePlaceholder = placeholder || (!row && field && !hasImage);
+const showTextPlaceholder = placeholder || (!row && field && !hasContent);
+const split = (hasImage || showImagePlaceholder) && (hasContent || showTextPlaceholder) && imageWidth !== 'full';
 const fields = mobileTextFirst ? ['content', 'image'] : ['image', 'content'];
 const styles = getSectionStyles(layout);
 if (row && styles['--section-gap']) styles['--row-layout-gap'] = styles['--section-gap'];
@@ -64,17 +68,19 @@ function selected(value?: string | null) {
 }
 ---
 
-<section class="section page-section image-with-text" style={styles} data-tina-field={row?.editorField || tinaField(section) || undefined}
+<section class="section page-section image-with-text" style={styles} data-tina-field={row?.editorField || field}
   data-split={split ? '' : undefined} data-text-first={textFirst ? '' : undefined} data-image-width={imageWidth}
   data-image-ratio={imageRatio && imageRatio !== 'adapt' ? imageRatio : undefined}
   data-text-alignment={alignment} data-mobile-text-alignment={row ? mobileAlignment : undefined} data-vertical-alignment={verticalPosition}
   data-colored-background={background !== 'transparent' ? '' : undefined}>
   {fields.map((field) => field === 'image'
-    ? (placeholder ? <div class="section-placeholder-media" aria-hidden="true"></div>
+    ? (showImagePlaceholder ? (row ? <div class="section-placeholder-media" aria-hidden="true"></div>
+      : <SectionPlaceholder media message="Add an image." field={tinaField(section, 'image') || undefined} />)
       : <SectionPhoto photo={section} loading={first ? 'eager' : 'lazy'} />)
-    : (hasContent || placeholder) && (
+    : (hasContent || showTextPlaceholder) && (
       <div class="image-with-text__content">
         {placeholder && <Heading class="section-placeholder-text">Add row content</Heading>}
+        {showTextPlaceholder && !row && <SectionPlaceholder message="Add a heading or text." />}
         {eyebrow && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>}
         {heading && <Heading data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>}
         {body && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}

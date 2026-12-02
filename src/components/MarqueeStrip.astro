@@ -1,6 +1,7 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import { getMarqueeIcon } from '../lib/marquee';
 import { legacyMarqueeBlocks, type PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
@@ -86,4 +87,4 @@ function pixels(value: number | null | undefined, min: number, max: number) {
       </div>
     </div>
   </site-marquee>
-) : tinaField(section) && <p>Add a marquee block.</p>}
+) : tinaField(section) && <SectionPlaceholder message="Add a marquee block." />}

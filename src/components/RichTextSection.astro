@@ -1,6 +1,7 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import { legacyTextBlocks, type PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
@@ -32,11 +33,13 @@ if (colors?.customText || (colors?.text && colors.text !== 'default')) {
   styles['--rich-text-color'] = resolvePaletteColor(colors.customText, colors.text, 'text');
 }
 if ((direction || alignment) && !styles['--section-gap']) styles['--section-gap'] = '0.85rem';
+const placeholders = { heading: 'Add a heading.', eyebrow: 'Add text above the heading.', text: 'Add text.', button: 'Add a button label and link.' };
 ---
 
 <section class:list={['section', 'page-section', 'rich-text-section', { 'section-with-gap': styles['--section-gap'] }]}
   data-direction={direction} data-alignment={alignment}
   data-colored-background={background !== 'transparent' ? '' : undefined} style={styles} data-tina-field={field}>
+  {field && blocks.length === 0 && <SectionPlaceholder message="Add a rich text block." />}
   {blocks.map(({ block, kind, index }) => {
     const blockField = tinaField(section, 'blocks', index) || undefined;
     const blockStyles = getSectionStyles(block.layout);
@@ -51,8 +54,11 @@ if ((direction || alignment) && !styles['--section-gap']) styles['--section-gap'
     }
     if (kind === 'button') {
       const [link] = getVisibleLinks([{ label: block.label, href: block.href?.trim() }], publishedPaths);
-      return link && <a class:list={['button', { 'button-secondary': block.buttonStyle === 'secondary' }]}
+      if (link) return <a class:list={['button', { 'button-secondary': block.buttonStyle === 'secondary' }]}
         href={link.href} style={blockStyles} data-tina-field={blockField}>{link.label}</a>;
+    }
+    if (field && kind && Object.hasOwn(placeholders, kind)) {
+      return <SectionPlaceholder message={placeholders[kind as keyof typeof placeholders]} field={blockField} />;
     }
   })}
 </section>

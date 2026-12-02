@@ -35,7 +35,7 @@ const entries = candidates.flatMap(({ card, index }) => {
   const hasContent = Boolean(copyText(card.heading) || copyText(card.body) || sectionImagePath(card.image) || sectionImagePath(card.mobileImage) || link);
   return hasContent || editorPreview ? [{ card, index, link, hasContent }] : [];
 });
-const displayColumns = editorPreview && !columns?.some(Boolean)
+const displayColumns = editorPreview && entries.length === 0
   ? Array.from({ length: Math.max(Number(desktopColumns), Number(mobileColumns)) }, () => null) : entries;
 
 function alignment(value?: string | null) {

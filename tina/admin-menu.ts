@@ -1,4 +1,6 @@
 import { createCollectionListUpdater } from './collection-list';
+import { navigateEditorPage } from './editor-pages';
+import type { TinaCMS } from 'tinacms';
 
 const menuGroups = [
   { firstCollection: 'page', label: 'Main page' },
@@ -6,10 +8,17 @@ const menuGroups = [
   { firstCollection: 'headerGroup', label: 'Global' },
 ] as const;
 
-const collectionLink = (name: string) => `a[href$="/collections/${name}/~"]`;
+const editorRoutes = new Map([
+  ['page', '/_cms/home'],
+  ['headerGroup', '/_cms/header'],
+  ['footerGroup', '/_cms/footer'],
+  ['siteSettings', '/_cms/settings'],
+]);
+const collectionLink = (name: string) => `:is(a[href$="/collections/${name}/~"], a[data-dalayon-editor-collection="${name}"])`;
 const homepageLink = collectionLink('page');
-const groupLinks = menuGroups.map(({ firstCollection }) => collectionLink(firstCollection)).join(',');
+const groupLinks = [...new Set([...menuGroups.map(({ firstCollection }) => firstCollection), ...editorRoutes.keys()])].map(collectionLink).join(',');
 let menuObserver: MutationObserver | undefined;
+let menuEvents: AbortController | undefined;
 const searchableCollections = new Set(['sitePage', 'project', 'blog']);
 
 function updateCollectionSearch(root: HTMLElement) {
@@ -40,7 +49,7 @@ function groupCollections(list: HTMLUListElement) {
   const rows = menuGroups.map(({ firstCollection }) => list.querySelector(collectionLink(firstCollection))?.closest('li'));
   if (!rows.every(row => row?.parentElement === list)) return;
 
-  // Keep Tina's own links and routing. Insert headings between the native menu rows.
+  // Insert headings between Tina's existing menu rows.
   for (const [index, { firstCollection, label }] of menuGroups.entries()) {
     const row = rows[index];
     if (!row) continue;
@@ -69,16 +78,34 @@ function groupMenus(root: HTMLElement) {
   // The visual editor and the document list each have their own menu.
   for (const link of root.querySelectorAll(homepageLink)) {
     const list = link.closest('ul');
-    if (list) groupCollections(list);
+    if (!list) continue;
+    groupCollections(list);
+    for (const [name, url] of editorRoutes) {
+      const editorLink = list.querySelector<HTMLAnchorElement>(collectionLink(name));
+      if (!editorLink) continue;
+      editorLink.dataset.dalayonEditorCollection = name;
+      editorLink.setAttribute('href', '#/~' + url);
+    }
   }
 }
 
-export function organizeAdminMenu() {
+export function organizeAdminMenu(cms: TinaCMS) {
   if (typeof document === 'undefined') return;
   const root = document.getElementById('root');
   if (!root) return;
   scopeCollectionSearch(root);
-  const updateCollectionList = createCollectionListUpdater(root);
+  const updateCollectionList = createCollectionListUpdater(root, cms);
+
+  menuEvents?.abort();
+  menuEvents = new AbortController();
+  root.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-dalayon-editor-collection]');
+    const url = link && editorRoutes.get(link.dataset.dalayonEditorCollection ?? '');
+    if (!url) return;
+    event.preventDefault();
+    navigateEditorPage({ url }, cms.state?.forms.some(({ tinaForm }) => tinaForm.dirty) ?? false);
+  }, { capture: true, signal: menuEvents.signal });
 
   menuObserver?.disconnect();
   menuObserver = new MutationObserver((changes) => {

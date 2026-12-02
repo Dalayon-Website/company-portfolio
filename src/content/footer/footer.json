@@ -1,28 +1,57 @@
 {
   "sections": [
     {
-      "_template": "footer",
       "blocks": [
-        { "_template": "brand" },
         {
-          "_template": "menu",
-          "heading": "Explore",
-          "links": [
-            { "label": "Work", "href": "/work/" },
-            { "label": "Services", "href": "/services/" },
-            { "label": "Blog", "href": "/blog/" }
-          ]
+          "text": "",
+          "_template": "brand"
         },
-        { "_template": "contact", "heading": "Contact" }
-      ]
+        {
+          "links": [
+            {
+              "label": "Work",
+              "href": "/work/"
+            },
+            {
+              "label": "Services",
+              "href": "/services/"
+            },
+            {
+              "label": "Blog",
+              "href": "/blog/"
+            }
+          ],
+          "heading": "Explore\n",
+          "_template": "menu"
+        },
+        {
+          "heading": "Contact\n",
+          "_template": "contact"
+        }
+      ],
+      "layout": {
+        "sectionWidth": "full"
+      },
+      "text": "",
+      "_template": "footer"
     },
     {
-      "_template": "utilities",
       "blocks": [
-        { "_template": "copyright" },
-        { "_template": "policies" },
-        { "_template": "social" }
-      ]
+        {
+          "text": "",
+          "_template": "copyright"
+        },
+        {
+          "_template": "policies"
+        },
+        {
+          "_template": "social"
+        }
+      ],
+      "layout": {
+        "sectionWidth": "full"
+      },
+      "_template": "utilities"
     }
   ]
 }

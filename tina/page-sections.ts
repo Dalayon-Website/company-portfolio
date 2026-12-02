@@ -1,4 +1,5 @@
 import type { Collection, Template, TinaField } from 'tinacms';
+import { galleryImageRatios, galleryLayouts } from '../src/lib/gallery-layout';
 import { getHeroImagePosition, isFeaturedProjectLimit } from '../src/lib/page-sections';
 import { copyText } from '../src/lib/rich-copy';
 import { sectionLayoutControls, sectionPaddingControls, sectionPaddingNames, sectionPaddingPresets, sectionTypographyNames } from '../src/lib/section-layout';
@@ -13,15 +14,12 @@ import { colorField, paletteOptions } from './site-settings';
 export const hiddenField: TinaField = { type: 'boolean', name: 'hidden', label: 'Hide on site' };
 
 const photoFields = [
-  { type: 'image', name: 'image', label: 'Image', required: true },
+  { type: 'image', name: 'image', label: 'Image' },
   { type: 'string', name: 'alt', label: 'Alt text', description: 'Describe meaningful images for people using screen readers.' },
   richCopyField('caption', 'Caption', 'inline'),
 ] satisfies TinaField[];
 
-const sectionHeading = {
-  ...richCopyField('heading', 'Heading', 'heading'), required: true,
-  ui: { validate: (value: unknown) => copyText(value) ? undefined : 'Enter a heading.' },
-};
+const sectionHeading = richCopyField('heading', 'Heading', 'heading');
 const eyebrowField = richCopyField('eyebrow', 'Text above heading', 'heading');
 const supportingTextField = richCopyField('supportingText', 'Supporting text');
 
@@ -395,11 +393,9 @@ const richText: Template = {
   label: 'Rich text',
   ui: {
     defaultItem: {
-      heading: copyDefault('Rich text'),
       blocks: [
-        { _template: 'heading', heading: copyDefault('Heading') },
-        { _template: 'text', text: copyDefault('Add your text here.') },
-        { _template: 'button', label: 'View our work', href: '/work/' },
+        { _template: 'heading' },
+        { _template: 'text' },
       ],
       layout: { direction: 'vertical', alignment: 'center', contentGap: 'regular' },
     },
@@ -409,15 +405,15 @@ const richText: Template = {
       type: 'object', name: 'blocks', label: 'Blocks', list: true,
       templates: [
         {
-          name: 'heading', label: 'Heading', ui: { defaultItem: { heading: copyDefault('Heading') } },
+          name: 'heading', label: 'Heading',
           fields: [sectionHeading, layoutField((name) => name === 'headingSize'), hiddenField],
         },
         {
-          name: 'text', label: 'Text', ui: { defaultItem: { text: copyDefault('Add your text here.') } },
+          name: 'text', label: 'Text',
           fields: [richCopyField('text', 'Text'), layoutField((name) => name === 'textSize'), hiddenField],
         },
         {
-          name: 'button', label: 'Button', ui: { defaultItem: { label: 'Button' } },
+          name: 'button', label: 'Button',
           fields: [
             { type: 'string', name: 'label', label: 'Label' },
             buttonDestination('href', 'Link', 'Choose a published page or enter a site path or HTTPS address.'),
@@ -427,7 +423,7 @@ const richText: Template = {
           ],
         },
         {
-          name: 'eyebrow', label: 'Eyebrow', ui: { defaultItem: { text: copyDefault('Eyebrow') } },
+          name: 'eyebrow', label: 'Eyebrow',
           fields: [richCopyField('text', 'Text', 'heading'), hiddenField],
         },
       ],
@@ -472,7 +468,7 @@ const imageTextLayout = layoutField((name) => name !== 'mediaWidth');
 const imageWithText: Template = {
   name: 'image',
   label: 'Image with text',
-  ui: { defaultItem: { heading: copyDefault('Image with text'), imageRatio: 'square' } },
+  ui: { defaultItem: { imageRatio: 'square' } },
   fields: [
     ...photoFields,
     { type: 'image', name: 'mobileImage', label: 'Mobile image', description: 'Optional. Uses the desktop image when left blank.' },
@@ -619,13 +615,13 @@ function extraSection(name: string, label: string, fields: TinaField[], controls
   };
 }
 
-function numberInRange(name: string, label: string, min: number, max: number, description?: string): TinaField {
+function numberInRange(name: string, label: string, min: number, max: number, description?: string, integer = false): TinaField {
   return {
     type: 'number', name, label, description,
     ui: {
       validate: (value: unknown) => value == null || value === '' ||
-        (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max)
-        ? undefined : 'Enter a value from ' + min + ' to ' + max + '.',
+        (typeof value === 'number' && (!integer || Number.isInteger(value)) && Number.isFinite(value) && value >= min && value <= max)
+        ? undefined : 'Enter ' + (integer ? 'a whole number' : 'a value') + ' from ' + min + ' to ' + max + '.',
     },
   };
 }
@@ -736,9 +732,37 @@ const additionalSections: Template[] = [
     },
   }),
   extraSection('newsletter', 'Email signup', [
-    { type: 'string', name: 'buttonLabel', label: 'Label', description: 'Leave blank to use Subscribe.' },
-    buttonStyleField,
-  ], [], { buttons: true, heading: 'Subscribe to our newsletter' }),
+    {
+      type: 'object', name: 'signup', label: 'Email form', fields: [
+        { type: 'string', name: 'placeholder', label: 'Email placeholder', description: 'Leave blank to use Email address.' },
+        numberInRange('widthDesktop', 'Desktop form width (%)', 25, 100, 'In the side-by-side layout, this is a percentage of the form column.'),
+        numberInRange('widthMobile', 'Mobile form width (%)', 25, 100, 'Leave blank to fill the available width.'),
+        displayChoice('borderStyle', 'Field border', { outline: 'Outline', underline: 'Underline', none: 'None' }, 'outline'),
+        numberInRange('borderWidth', 'Border thickness (px)', 0, 4),
+        numberInRange('cornerRadius', 'Corner radius (px)', 0, 100),
+        colorField('fieldBackground', 'Field background color'),
+        colorField('fieldText', 'Field text color'),
+        colorField('fieldBorder', 'Field border color'),
+        displayChoice('buttonDisplay', 'Button display', { text: 'Text', arrow: 'Arrow' }, 'text'),
+        { type: 'boolean', name: 'integratedButton', label: 'Place button inside email field' },
+      ],
+    },
+    { type: 'string', name: 'buttonLabel', label: 'Label', description: 'Shown on a text button or read by screen readers for an arrow. Leave blank to use Subscribe.' },
+    displayChoice('buttonStyle', 'Style', { primary: 'Primary (default)', secondary: 'Secondary', plain: 'Plain' }, 'primary'),
+  ], [
+    displayChoice('newsletterLayout', 'Desktop layout', { stacked: 'Stacked', split: 'Side by side' }, 'stacked'),
+    displayChoice('newsletterAlignment', 'Desktop text alignment', columnAlignments, 'center'),
+    displayChoice('mobileNewsletterAlignment', 'Mobile text alignment', { default: 'Same as desktop', ...columnAlignments }, 'default'),
+    numberInRange('newsletterGap', 'Content gap (px)', 0, 100),
+  ], {
+    buttons: true, itemGap: true, heading: 'Subscribe to our newsletter',
+    initial: {
+      body: copyDefault('Get our latest updates by email.'),
+      buttonStyle: 'plain',
+      signup: { widthDesktop: 50, cornerRadius: 100, buttonDisplay: 'arrow', integratedButton: true },
+      layout: { newsletterGap: 16, topSpacing: 'custom', topSpacingPixels: 40, bottomSpacing: 'custom', bottomSpacingPixels: 40 },
+    },
+  }),
   extraSection('posts', 'Blog posts', [
     articleCategoryField('blog', true),
     {
@@ -758,8 +782,8 @@ const additionalSections: Template[] = [
     displayChoice('blogMobileCardSize', 'Mobile carousel card size', { wide: 'Wide', compact: 'Compact' }, 'wide'),
     numberInRange('blogColumnGap', 'Horizontal card gap (px)', 0, 100),
     numberInRange('blogRowGap', 'Vertical card gap (px)', 0, 100),
-    displayChoice('blogCarouselIcon', 'Carousel navigation', { arrows: 'Arrows', chevrons: 'Chevrons', none: 'None' }, 'arrows'),
-    displayChoice('blogCarouselIconShape', 'Carousel icon background', { none: 'None', circle: 'Circle', square: 'Square' }, 'none'),
+    displayChoice('blogCarouselIcon', 'Carousel navigation', { chevrons: 'Chevrons', arrows: 'Arrows', none: 'None' }, 'chevrons'),
+    displayChoice('blogCarouselIconShape', 'Carousel icon background', { circle: 'Circle', square: 'Square', none: 'None' }, 'circle'),
     {
       type: 'number', name: 'projectLimit', label: 'Posts to show', description: 'Leave blank to show every published post that matches the category filter.',
       ui: { validate: (value: unknown) => value == null || value === '' || isFeaturedProjectLimit(value) ? undefined : 'Enter a positive whole number.' },
@@ -921,7 +945,22 @@ export const sectionsField = {
         ...template.fields,
         eyebrowField,
         supportingTextField,
-        template.name === 'work' ? { ...layout, fields: [...featuredWorkLayoutFields, ...layout.fields] } : layout,
+        {
+          ...layout,
+          fields: [
+            ...(template.name === 'work' ? featuredWorkLayoutFields : []),
+            ...(template.name === 'gallery' ? [
+              displayChoice('galleryLayout', 'Layout', galleryLayouts, 'grid'),
+              numberInRange('galleryDesktopColumns', 'Columns', 1, 8, 'Defaults to 3.', true),
+              displayChoice('galleryMobileColumns', 'Mobile columns', { '1': '1', '2': '2' }, '1'),
+              numberInRange('galleryColumnGap', 'Horizontal gap (px)', 0, 100, 'Defaults to 12 px.'),
+              displayChoice('galleryImageRatio', 'Aspect ratio', galleryImageRatios, 'square'),
+              displayChoice('galleryIcon', 'Icon', { chevrons: 'Chevrons', arrows: 'Arrows', largeChevrons: 'Large chevrons', largeArrows: 'Large arrows', none: 'None' }, 'chevrons'),
+              displayChoice('galleryIconShape', 'Icon background', { circle: 'Circle', square: 'Square', none: 'None' }, 'circle'),
+            ] : []),
+            ...layout.fields,
+          ],
+        },
         hiddenField,
       ],
     };

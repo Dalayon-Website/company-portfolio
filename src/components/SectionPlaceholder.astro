@@ -1,0 +1,12 @@
+---
+interface Props {
+  message: string;
+  media?: boolean;
+  field?: string;
+}
+
+const { message, media = false, field } = Astro.props;
+---
+
+<p class:list={['section-placeholder', { 'section-placeholder-media': media }]}
+  data-tina-field={field} data-section-placeholder>{message}</p>

@@ -1,18 +1,20 @@
 ---
 import RichCopy from './RichCopy.astro';
+import SectionPlaceholder from './SectionPlaceholder.astro';
 import { articleCategoryLabel } from '../lib/article-categories';
 import type { RichCopy as CopyValue } from '../lib/rich-copy';
 
 interface Props {
   entries: { href: string; title: string; summary: CopyValue; category?: string | null }[];
   emptyMessage: string;
+  editorPlaceholder?: boolean;
   heading?: 'h2' | 'h3';
   layout?: 'grid' | 'list';
   desktopColumns?: string | null;
   mobileColumns?: string | null;
 }
 
-const { entries, emptyMessage, heading: Heading = 'h3', layout, desktopColumns, mobileColumns } = Astro.props;
+const { entries, emptyMessage, editorPlaceholder = false, heading: Heading = 'h3', layout, desktopColumns, mobileColumns } = Astro.props;
 const styles = layout === 'grid' ? {
   '--content-list-desktop-columns': ['1', '2', '3', '4'].find((columns) => columns === desktopColumns),
   '--content-list-mobile-columns': ['1', '2'].find((columns) => columns === mobileColumns),
@@ -32,4 +34,4 @@ const styles = layout === 'grid' ? {
       );
     })}
   </ul>
-) : <p>{emptyMessage}</p>}
+) : editorPlaceholder ? <SectionPlaceholder message={emptyMessage} /> : <p>{emptyMessage}</p>}

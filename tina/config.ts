@@ -1,11 +1,12 @@
 import { defineConfig, type Collection, type TinaField } from 'tinacms';
+import { contentPath, settingsDocument } from '../src/lib/editor-pages';
 import type { LayoutSection } from '../src/lib/layout-groups';
 import { copyText } from '../src/lib/rich-copy';
 import { makeSitePageSlug } from '../src/lib/site-page-slug';
 import { defaultStorySections, legacyMarqueeBlocks, legacyTextBlocks, type PageSection } from '../src/lib/page-sections';
 import { settingsCollection } from './site-settings';
 import { footerCollection, headerCollection } from './layout-groups';
-import { keepGroupDraft, pageGroupLabel, withPageControls } from './page-groups';
+import { keepGroupDraft, pageGroupLabel, withGlobalSettingsControls, withPageControls } from './page-groups';
 import { sectionsField, sitePageSectionsField, storySectionsField } from './page-sections';
 import { pageSeoField } from './seo';
 import { articleSeoField } from './article-seo';
@@ -141,11 +142,14 @@ export default defineConfig({
   media: { tina: { publicFolder: 'public', mediaRoot: 'uploads' } },
   search: { tina: { stopwordLanguages: ['eng'] } },
   cmsCallback: (cms) => {
-    organizeAdminMenu();
+    organizeAdminMenu(cms);
     installPreviewToolbar(cms);
     return cms;
   },
   formifyCallback: ({ formConfig, createForm }) => {
+    if (typeof formConfig.id === 'string' && contentPath(formConfig.id) === settingsDocument) {
+      return trackPreviewEdits(keepGroupDraft(withGlobalSettingsControls(createForm(formConfig))));
+    }
     const label = pageGroupLabel(formConfig.id);
     if (!label) return trackPreviewEdits(createForm(formConfig));
 

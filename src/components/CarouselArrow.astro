@@ -1,0 +1,20 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'button'> {
+  direction: 'previous' | 'next';
+  label: string;
+  icon?: string | null;
+  shape?: string | null;
+}
+
+const { direction, label, icon, shape, class: className, ...attributes } = Astro.props;
+const path = icon === 'arrows' || icon === 'largeArrows' ? 'M19 12H5m7-7-7 7 7 7' : 'm15 6-6 6 6 6';
+---
+
+<button {...attributes} type="button" class:list={['carousel-arrow', className]} aria-label={label}
+  data-direction={direction} data-shape={shape || 'circle'} data-large-icon={icon?.startsWith('large') ? '' : undefined}>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={path} />
+  </svg>
+</button>

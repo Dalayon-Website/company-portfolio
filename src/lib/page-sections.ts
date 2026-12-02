@@ -98,6 +98,19 @@ export type PageSection = SectionType & SectionPhotoData & {
   rows?: ReadonlyArray<MultirowCard | null> | null;
   video?: SectionVideo | null;
   videoCaption?: { text?: RichCopy; buttonLabel?: string | null; primaryHref?: string | null } | null;
+  signup?: {
+    placeholder?: string | null;
+    widthDesktop?: number | null;
+    widthMobile?: number | null;
+    borderStyle?: string | null;
+    borderWidth?: number | null;
+    cornerRadius?: number | null;
+    fieldBackground?: string | null;
+    fieldText?: string | null;
+    fieldBorder?: string | null;
+    buttonDisplay?: string | null;
+    integratedButton?: boolean | null;
+  } | null;
   imageRatio?: string | null;
   blocks?: ReadonlyArray<RichTextBlock | null> | null;
   blogCategoryFilter?: string | null;
@@ -129,6 +142,13 @@ export type PageSection = SectionType & SectionPhotoData & {
     desktopColumns?: string | null;
     mobileColumns?: string | null;
     projectLimit?: number | null;
+    galleryLayout?: string | null;
+    galleryDesktopColumns?: number | null;
+    galleryMobileColumns?: string | null;
+    galleryColumnGap?: number | null;
+    galleryImageRatio?: string | null;
+    galleryIcon?: string | null;
+    galleryIconShape?: string | null;
     blogLayout?: string | null;
     blogMobileCarousel?: boolean | null;
     blogMobileCardSize?: string | null;
@@ -146,6 +166,10 @@ export type PageSection = SectionType & SectionPhotoData & {
     rowGap?: number | null;
     rowMediaGap?: number | null;
     showRowHeading?: boolean | null;
+    newsletterLayout?: string | null;
+    newsletterAlignment?: string | null;
+    mobileNewsletterAlignment?: string | null;
+    newsletterGap?: number | null;
     marqueeDirection?: string | null;
     marqueeSpeed?: string | null;
     marqueeGap?: number | null;

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { EditorArticleCategories } from '../src/lib/article-categories';
 import type { EditorPage } from '../src/lib/editor-pages';
 import { internalLinkPath } from '../src/lib/site-links';
+import { holdEditorOutline } from './outline-transition';
 
 async function getEditorData<T>(url: string, signal: AbortSignal): Promise<T | undefined> {
   try {
@@ -31,43 +32,66 @@ export function editorTemplateUrl(hash: string) {
 
 export function navigateEditorPage(page: Pick<EditorPage, 'url'>, hasUnsavedChanges: boolean, { reloadCurrent = false } = {}) {
   const hash = '#/~' + page.url;
+  const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
   if (window.location.hash === hash) {
-    const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
     if (reloadCurrent && frame) frame.src = page.url;
     return;
   }
   if (hasUnsavedChanges && !window.confirm('Leave this preview and discard unsaved changes?')) return;
+  holdEditorOutline(hash);
   window.location.hash = hash;
+
+  // Browser Back can change the document inside the frame while leaving Tina's src unchanged.
+  const destination = new URL(page.url, window.location.origin).href;
+  if (frame?.src === destination && frame.contentDocument?.URL !== destination) frame.src = page.url;
 }
 
-function useEditorData<T>(load: (signal: AbortSignal) => Promise<T | undefined>) {
-  const [data, setData] = useState<T>();
+function createEditorDataHook<T>(load: (signal: AbortSignal) => Promise<T | undefined>) {
+  const listeners = new Set<() => void>();
+  let data: T | undefined;
+  let request: AbortController | undefined;
+  let requestedFor: string | undefined;
 
-  useEffect(() => {
-    let request: AbortController | undefined;
-    const refresh = () => {
-      request?.abort();
-      const next = new AbortController();
-      request = next;
-      void load(next.signal).then((result) => {
-        if (!next.signal.aborted && result) setData(result);
-      });
-    };
-    const onContentUpdate = (event: MessageEvent) => {
-      const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
-      if (event.origin === window.location.origin && event.source === frame?.contentWindow &&
-        event.data?.type === 'dalayon:content-updated') refresh();
-    };
-    refresh();
-    window.addEventListener('message', onContentUpdate);
+  function refresh() {
+    request?.abort();
+    const next = new AbortController();
+    request = next;
+    requestedFor = window.location.hash;
+    void load(next.signal).then((result) => {
+      if (next.signal.aborted) return;
+      if (result === undefined) {
+        requestedFor = undefined;
+        return;
+      }
+      data = result;
+      listeners.forEach((listener) => listener());
+    });
+  }
+
+  function onContentUpdate(event: MessageEvent) {
+    const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
+    if (event.origin === window.location.origin && event.source === frame?.contentWindow &&
+      event.data?.type === 'dalayon:content-updated') refresh();
+  }
+
+  function subscribe(listener: () => void) {
+    if (!listeners.size) window.addEventListener('message', onContentUpdate);
+    listeners.add(listener);
+    if (requestedFor !== window.location.hash) refresh();
     return () => {
-      request?.abort();
+      listeners.delete(listener);
+      if (listeners.size) return;
       window.removeEventListener('message', onContentUpdate);
+      // A field can remount on the same page. Keep its cached options across those remounts.
+      if (!document.getElementById('tina-iframe')) {
+        request?.abort();
+        requestedFor = undefined;
+      }
     };
-  }, [load]);
+  }
 
-  return data;
+  return () => useSyncExternalStore(subscribe, () => data, () => undefined);
 }
 
-export const useEditorPages = () => useEditorData(getEditorPages);
-export const useEditorArticleCategories = () => useEditorData(getEditorArticleCategories);
+export const useEditorPages = createEditorDataHook(getEditorPages);
+export const useEditorArticleCategories = createEditorDataHook(getEditorArticleCategories);

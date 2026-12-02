@@ -139,6 +139,34 @@
       "eyebrow": "",
       "supportingText": "",
       "_template": "multirow"
+    },
+    {
+      "heading": "",
+      "body": "",
+      "photos": [
+        {
+          "image": "/uploads/BF_Home_Page_Banner_-_Desktop_v2.webp",
+          "caption": ""
+        },
+        {
+          "image": "/uploads/BF_Home_Page_Banner_-_Mobile_v2.webp",
+          "caption": ""
+        },
+        {
+          "image": "/uploads/PDP_-_Promotional_Banner_Design_Version_1_B.webp",
+          "caption": ""
+        },
+        {
+          "image": "/uploads/Desktop___Cream_ticket.png",
+          "caption": ""
+        }
+      ],
+      "eyebrow": "",
+      "supportingText": "",
+      "layout": {
+        "galleryLayout": "carousel"
+      },
+      "_template": "gallery"
     }
   ]
 }

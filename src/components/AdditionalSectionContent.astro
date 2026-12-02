@@ -3,41 +3,20 @@ import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
 import type { PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
-import { staticFormAttributes } from '../lib/site-forms';
 
 interface Props {
-  type?: string | null;
   section: PageSection;
-  sectionIndex: number;
-  primary?: boolean;
 }
 
-const { type, section, sectionIndex, primary = true } = Astro.props;
+const { section } = Astro.props;
 const { layout } = section;
-const field = tinaField(section);
-const editorPreview = Boolean(field);
-const preview = editorPreview || import.meta.env.DEV;
-const Form = preview ? 'div' : 'form';
-const submission = !preview && type === 'newsletter'
-  ? staticFormAttributes('newsletter', Astro.url.pathname, sectionIndex, primary)
-  : {};
-const emailId = 'newsletter-email-' + sectionIndex;
+const editorPreview = Boolean(tinaField(section));
 const questions = (section.questions ?? []).flatMap((item, index) =>
   item && !item.hidden && (item.question?.trim() || editorPreview) ? [{ item, index }] : []);
 const displayQuestions = questions.length ? questions : Array.from({ length: editorPreview ? 3 : 0 }, () => null);
 ---
 
-{type === 'newsletter' && (
-  <Form class="newsletter-form" {...submission}>
-    {!preview && <div hidden><label>Leave this blank <input name="bot-field" /></label></div>}
-    <label class="visually-hidden" for={emailId}>Email address</label>
-    <input id={emailId} type="email" name="email" autocomplete="email" placeholder="Email address" required />
-    <button type={preview ? 'button' : 'submit'} class:list={['button', { 'button-secondary': section.buttonStyle === 'secondary' }]}
-      data-tina-field={tinaField(section, 'buttonLabel') || undefined}>{section.buttonLabel?.trim() || 'Subscribe'}</button>
-  </Form>
-)}
-
-{type === 'faq' && displayQuestions.length > 0 && (
+{displayQuestions.length > 0 && (
   <div class:list={['faq-list', { 'faq-list--bordered': layout?.showQuestionBorders === true }]}>
     {displayQuestions.map((entry, visibleIndex) => (
       <details open={visibleIndex === 0 && layout?.openFirstQuestion === true}

@@ -1,9 +1,10 @@
 import React, { useCallback, useSyncExternalStore } from 'react';
-import { FieldsBuilder, type Form, type TinaField } from 'tinacms';
+import type { Form, TinaField } from 'tinacms';
 import { contentPath, templatePreviewPath, type ArticleCollection } from '../src/lib/editor-pages';
 import { copyText } from '../src/lib/rich-copy';
 import { makeSitePageSlug } from '../src/lib/site-page-slug';
 import { getSiteName, siteSettings } from '../src/lib/site-settings';
+import { EditorSettingsFields, getEditorSettingsFields } from './page-groups';
 import { pageSeoField } from './seo';
 
 function SearchListingPreview({ tinaForm, collection }: { tinaForm: Form; collection: ArticleCollection }) {
@@ -40,14 +41,14 @@ type SearchListingFieldProps = { tinaForm?: Form; field: Pick<TinaField, 'name' 
 
 function SearchEngineListing({ tinaForm, field, collection }: SearchListingFieldProps & { collection: ArticleCollection }) {
   if (!tinaForm) return null;
-  const fields = tinaForm.getActiveField(field.name).fields.filter(({ name }) => name.startsWith(field.name + '.'));
+  const fields = getEditorSettingsFields(tinaForm, field.name).filter(({ name }) => name.startsWith(field.name + '.'));
 
   return (
     <details className="mb-5 min-w-0 w-full whitespace-normal rounded-md border border-gray-200 bg-white">
       <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">{field.label}</summary>
       <div className="min-w-0 border-t border-gray-200 p-3">
         <SearchListingPreview tinaForm={tinaForm} collection={collection} />
-        <FieldsBuilder form={tinaForm} fields={fields} />
+        <EditorSettingsFields form={tinaForm} fields={fields} />
       </div>
     </details>
   );

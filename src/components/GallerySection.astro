@@ -1,0 +1,77 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import CarouselArrow from './CarouselArrow.astro';
+import SectionPhoto from './SectionPhoto.astro';
+import { galleryLayouts } from '../lib/gallery-layout';
+import type { PageSection } from '../lib/page-sections';
+import { sectionImagePath } from '../lib/section-media';
+import { uploadAspectRatio } from '../lib/upload-image-metadata';
+
+interface Props {
+  section: PageSection;
+}
+
+const { section } = Astro.props;
+const options = section.layout;
+const savedLayout = options?.galleryLayout;
+const layout = savedLayout && Object.hasOwn(galleryLayouts, savedLayout) ? savedLayout : 'grid';
+const carousel = layout === 'carousel';
+const editor = Boolean(tinaField(section));
+const photosField = tinaField(section, 'photos') || undefined;
+const photos = (section.photos ?? []).flatMap((photo, index) => {
+  if (!photo || photo.hidden) return [];
+  const image = sectionImagePath(photo.image);
+  return image || editor ? [{ photo, index, image }] : [];
+});
+const configuredColumns = options?.galleryDesktopColumns;
+const desktopColumns = typeof configuredColumns === 'number' && Number.isInteger(configuredColumns) &&
+  configuredColumns >= 1 && configuredColumns <= 8 ? configuredColumns : 3;
+const mobileColumns = options?.galleryMobileColumns === '2' ? 2 : 1;
+const empty = editor && photos.length === 0;
+const items = empty ? Array.from({ length: carousel ? desktopColumns + 1 : 3 }, () => null) : photos;
+const scrollable = items.length > 1 && (layout === 'slideshow' || carousel);
+const Gallery = scrollable ? 'gallery-carousel' : 'div';
+const gap = options?.galleryColumnGap;
+const aspect = options?.galleryImageRatio;
+const ratio = carousel && aspect === 'adapt' ? await uploadAspectRatio(photos.find(({ image }) => image)?.image)
+  : aspect === 'portrait' ? 4 / 5 : aspect === 'landscape' ? 3 / 2 : 1;
+const icon = carousel ? options?.galleryIcon : undefined;
+const shape = carousel ? options?.galleryIconShape : undefined;
+const styles = carousel ? {
+  '--gallery-column-gap': typeof gap === 'number' && gap >= 0 && gap <= 100 ? gap + 'px' : '12px',
+  '--gallery-columns-desktop': Math.min(desktopColumns, items.length),
+  '--gallery-columns-mobile': Math.min(mobileColumns, items.length),
+  '--gallery-ratio': ratio ?? 1,
+} : undefined;
+---
+
+{items.length > 0 && (
+  <Gallery class="section-gallery" data-layout={layout} data-scrollable={scrollable ? '' : undefined} style={styles}
+    data-desktop-peek={carousel && items.length > desktopColumns ? '' : undefined}
+    data-mobile-peek={carousel && items.length > mobileColumns ? '' : undefined}>
+    {/* Keep Tina's editable region on the track so the inspector does not capture arrow clicks. */}
+    <div class="section-gallery__viewport" data-carousel-viewport
+      role={scrollable ? 'group' : undefined} aria-label={scrollable ? 'Gallery navigation' : undefined}>
+      <ul class="section-gallery__track" data-carousel-track role="list" aria-label="Gallery images"
+        data-tina-field={photosField}>
+        {items.map((item) => (
+          <li>
+            {item?.image ? <SectionPhoto photo={item.photo} block loading={scrollable ? 'lazy' : undefined} /> : (
+              <div class="section-gallery__thumbnail" data-section-placeholder aria-hidden={item ? undefined : 'true'}
+                data-tina-field={item ? tinaField(section, 'photos', item.index) || undefined : undefined}>
+                {item && <span>Choose a gallery image.</span>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+    {empty && <p class="section-gallery__empty" data-tina-field={photosField}>Add gallery images.</p>}
+    {scrollable && icon !== 'none' && (
+      <div class="carousel-arrows carousel-arrows--overlay" data-carousel-controls hidden>
+        <CarouselArrow direction="previous" label="Previous image" icon={icon} shape={shape} data-carousel-previous />
+        <CarouselArrow direction="next" label="Next image" icon={icon} shape={shape} data-carousel-next />
+      </div>
+    )}
+  </Gallery>
+)}
