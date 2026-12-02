@@ -1,6 +1,8 @@
 export const headerDocument = 'src/content/header/header.json';
 export const footerDocument = 'src/content/footer/footer.json';
 export const homeDocument = 'src/content/pages/home.json';
+export const articleDirectories = { blog: 'src/content/blogs/', project: 'src/content/projects/' } as const;
+export type ArticleCollection = keyof typeof articleDirectories;
 const editorCollections = { 'site-pages': 'pages', projects: 'work', blogs: 'blog' } as const;
 
 export function contentPath(path: string) {
@@ -21,4 +23,5 @@ export type EditorPage = {
   url: string;
   publishedUrl?: string;
   showInNavigation?: boolean;
+  category?: string | null;
 };

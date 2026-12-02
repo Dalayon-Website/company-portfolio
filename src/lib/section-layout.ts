@@ -33,6 +33,31 @@ export const sectionLayoutControls = {
       ['full', 'Full width with gutters', '100%'],
     ],
   },
+  articleContentWidth: {
+    label: 'Content width',
+    defaultLabel: 'Reading width',
+    property: '--article-content-width',
+    articleOnly: true,
+    choices: [
+      ['wide', 'Wide', '60rem'],
+      ['threeQuarters', '75% of section', '75%'],
+      ['full', 'Full section', '100%'],
+    ],
+  },
+  articleContentAlignment: {
+    label: 'Content alignment',
+    desktopLabel: 'Desktop content alignment',
+    defaultLabel: 'Left (default)',
+    property: '--article-content-alignment',
+    mobile: 'mobileArticleContentAlignment',
+    articleOnly: true,
+    layoutOnly: true,
+    choices: [
+      ['left', 'Left', '0 auto'],
+      ['center', 'Center', 'auto'],
+      ['right', 'Right', 'auto 0'],
+    ],
+  },
   headingSize: {
     label: 'Heading size',
     property: '--section-heading-size',
@@ -52,6 +77,18 @@ export const sectionLayoutControls = {
       ['small', 'Small', '0.875rem'],
       ['regular', 'Regular', '1rem'],
       ['large', 'Large', '1.25rem'],
+    ],
+  },
+  textAlignment: {
+    label: 'Text alignment',
+    desktopLabel: 'Desktop text alignment',
+    property: '--section-text-alignment',
+    mobile: 'mobileTextAlignment',
+    articleOnly: true,
+    choices: [
+      ['left', 'Left', 'left'],
+      ['center', 'Center', 'center'],
+      ['right', 'Right', 'right'],
     ],
   },
   buttonTextSize: {
@@ -84,11 +121,11 @@ export const sectionLayoutControls = {
 } as const;
 
 type ControlName = keyof typeof sectionLayoutControls;
-type TypographyControl = Extract<(typeof sectionLayoutControls)[ControlName], { mobile: string }>;
+type ResponsiveControl = Extract<(typeof sectionLayoutControls)[ControlName], { mobile: string }>;
 export const sectionTypographyNames = Object.entries(sectionLayoutControls).flatMap(([name, control]) =>
-  'mobile' in control ? [name, control.mobile] : []);
+  'mobile' in control && !('layoutOnly' in control) ? [name, control.mobile] : []);
 
-export type SectionLayout = Partial<Record<ControlName | TypographyControl['mobile'] | PaddingControl, string | null>> &
+export type SectionLayout = Partial<Record<ControlName | ResponsiveControl['mobile'] | PaddingControl, string | null>> &
   Partial<Record<`${PaddingControl}Pixels`, number | null>>;
 
 export function getSectionStyles(layout?: SectionLayout | null) {

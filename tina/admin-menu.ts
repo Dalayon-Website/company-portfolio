@@ -1,3 +1,5 @@
+import { createCollectionListUpdater } from './collection-list';
+
 const menuGroups = [
   { firstCollection: 'page', label: 'Main page' },
   { firstCollection: 'sitePage', label: 'Pages' },
@@ -8,6 +10,27 @@ const collectionLink = (name: string) => `a[href$="/collections/${name}/~"]`;
 const homepageLink = collectionLink('page');
 const groupLinks = menuGroups.map(({ firstCollection }) => collectionLink(firstCollection)).join(',');
 let menuObserver: MutationObserver | undefined;
+const searchableCollections = new Set(['sitePage', 'project', 'blog']);
+
+function updateCollectionSearch(root: HTMLElement) {
+  const collection = window.location.hash.match(/^#\/collections\/([^/?#]+)/)?.[1];
+  const allowed = searchableCollections.has(collection ?? '');
+  root.toggleAttribute('data-dalayon-collection-search', allowed);
+  if (allowed) root.querySelector('form input[name="search"][placeholder="Search..."]')?.setAttribute('aria-label', 'Search documents');
+}
+
+function scopeCollectionSearch(root: HTMLElement) {
+
+  if (!document.querySelector('[data-dalayon-collection-search-styles]')) {
+    // Tina's search switch applies to every collection, so scope its native form to these three lists.
+    const style = document.createElement('style');
+    style.setAttribute('data-dalayon-collection-search-styles', '');
+    style.textContent = '#root:not([data-dalayon-collection-search]) form:has(input[name="search"][placeholder="Search..."]) { display: none; }';
+    document.head.append(style);
+    window.addEventListener('hashchange', () => updateCollectionSearch(root));
+  }
+  updateCollectionSearch(root);
+}
 
 function groupCollections(list: HTMLUListElement) {
   const originalHeading = list.previousElementSibling;
@@ -54,9 +77,13 @@ export function organizeAdminMenu() {
   if (typeof document === 'undefined') return;
   const root = document.getElementById('root');
   if (!root) return;
+  scopeCollectionSearch(root);
+  const updateCollectionList = createCollectionListUpdater(root);
 
   menuObserver?.disconnect();
   menuObserver = new MutationObserver((changes) => {
+    updateCollectionSearch(root);
+    updateCollectionList();
     if (changes.some(({ addedNodes }) => Array.from(addedNodes).some(node =>
       node instanceof Element && (node.matches(groupLinks) || node.querySelector(groupLinks))))) {
       groupMenus(root);
@@ -64,4 +91,5 @@ export function organizeAdminMenu() {
   });
   menuObserver.observe(root, { childList: true, subtree: true });
   groupMenus(root);
+  updateCollectionList();
 }

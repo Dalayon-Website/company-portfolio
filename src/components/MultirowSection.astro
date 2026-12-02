@@ -1,0 +1,62 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import ImageWithTextSection from './ImageWithTextSection.astro';
+import type { PageSection } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+
+interface Props {
+  section: PageSection;
+}
+
+const { section } = Astro.props;
+const { rows, layout } = section;
+const editorPreview = Boolean(tinaField(section));
+const candidates = (rows ?? []).flatMap((card, index) => card && !card.hidden ? [{ card, index }] : []);
+const paths = candidates.some(({ card }) => card.buttonLabel?.trim() && isInternalSiteLink(card.primaryHref?.trim() ?? ''))
+  ? (await getPublishedNavigation()).publishedPaths : undefined;
+const entries = candidates.flatMap(({ card, index }) => {
+  const [button] = getVisibleLinks([{ href: card.primaryHref?.trim(), label: card.buttonLabel?.trim() }], paths);
+  const hasContent = Boolean(sectionImagePath(card.image) || sectionImagePath(card.mobileImage) || button ||
+    [card.eyebrow, card.heading, card.body, card.supportingText].some((copy) => copyText(copy)));
+  return hasContent || editorPreview ? [{ card, index, button, hasContent }] : [];
+});
+const displayRows = editorPreview && !rows?.some(Boolean) ? [null, null] : entries;
+const sectionDefaults = {
+  mobileOrder: layout?.rowMobileOrder,
+  imageWidth: layout?.rowImageWidth,
+  imageRatio: layout?.rowImageRatio,
+  alignment: layout?.rowAlignment,
+  mobileAlignment: layout?.mobileRowAlignment,
+  verticalPosition: layout?.rowVerticalAlignment,
+};
+const listStyles = {
+  '--multirow-row-gap': pixels(layout?.rowGap),
+  '--multirow-media-gap': pixels(layout?.rowMediaGap),
+};
+
+function pixels(value?: number | null) {
+  return typeof value === 'number' && value >= 0 && value <= 100 ? value + 'px' : undefined;
+}
+
+function startsWithText(index: number) {
+  if (layout?.rowOrder === 'textFirst') return true;
+  if (layout?.rowOrder === 'imageFirst') return false;
+  return index % 2 === (layout?.rowOrder === 'alternateRight' ? 0 : 1);
+}
+---
+
+{displayRows.length > 0 && (
+  <div class="multirow-list" style={listStyles}>
+    {displayRows.map((entry, index) => (
+      <ImageWithTextSection section={entry?.card ?? {}} placeholder={!entry?.hasContent} row={{
+        ...sectionDefaults,
+        textFirst: startsWithText(index),
+        button: entry?.button,
+        editorField: entry ? tinaField(section, 'rows', entry.index) || undefined : undefined,
+      }} />
+    ))}
+  </div>
+)}

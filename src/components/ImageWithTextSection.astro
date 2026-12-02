@@ -6,46 +6,68 @@ import type { PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
 import { sectionImagePath } from '../lib/section-media';
-import { isInternalSiteLink } from '../lib/site-links';
+import { isInternalSiteLink, type SiteLink } from '../lib/site-links';
 import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
 import { resolvePaletteColor } from '../lib/site-theme';
 
 interface Props {
   section: PageSection;
   first?: boolean;
-  row?: boolean;
+  row?: {
+    editorField?: string;
+    button?: SiteLink;
+    textFirst: boolean;
+    mobileOrder?: string | null;
+    imageWidth?: string | null;
+    imageRatio?: string | null;
+    alignment?: string | null;
+    mobileAlignment?: string | null;
+    verticalPosition?: string | null;
+  };
   placeholder?: boolean;
-  defaultTextFirst?: boolean;
 }
 
-const { section, first = false, row = false, placeholder = false, defaultTextFirst = false } = Astro.props;
+const { section, first = false, row, placeholder = false } = Astro.props;
 const Heading = row ? 'h3' : 'h2';
 const { layout, colors } = section;
 const hasImage = Boolean(sectionImagePath(section.image) || sectionImagePath(section.mobileImage));
-const textFirst = layout?.imagePosition ? ['right', 'stacked'].includes(layout.imagePosition) : defaultTextFirst;
+const imagePosition = selected(layout?.imagePosition);
+const textFirst = imagePosition ? ['right', 'stacked'].includes(imagePosition) : Boolean(row?.textFirst);
+const mobileOrder = selected(layout?.mobileImagePosition) ?? selected(row?.mobileOrder);
+const mobileTextFirst = mobileOrder ? mobileOrder === 'textFirst' : textFirst;
+const imageWidth = selected(layout?.mediaWidth) ?? row?.imageWidth;
+const imageRatio = selected(section.imageRatio) ?? row?.imageRatio;
+const alignment = selected(layout?.alignment) ?? row?.alignment;
+const mobileAlignment = selected(layout?.mobileAlignment) ?? selected(row?.mobileAlignment) ?? alignment;
+const verticalPosition = selected(layout?.verticalPosition) ?? row?.verticalPosition;
 const label = section.buttonLabel?.trim();
 const href = section.primaryHref?.trim();
-const publishedPaths = label && href && isInternalSiteLink(href) ? (await getPublishedNavigation()).publishedPaths : undefined;
-const [button] = getVisibleLinks([{ label, href }], publishedPaths);
+const publishedPaths = !row && label && href && isInternalSiteLink(href) ? (await getPublishedNavigation()).publishedPaths : undefined;
+const button = row ? row.button : getVisibleLinks([{ label, href }], publishedPaths)[0];
 const eyebrow = copyText(section.eyebrow);
 const heading = copyText(section.heading);
 const body = copyText(section.body);
 const supportingText = copyText(section.supportingText);
 const hasContent = Boolean(eyebrow || heading || body || supportingText || button);
-const split = (hasImage || placeholder) && (hasContent || placeholder) && layout?.mediaWidth !== 'full';
-const fields = textFirst ? ['content', 'image'] : ['image', 'content'];
+const split = (hasImage || placeholder) && (hasContent || placeholder) && imageWidth !== 'full';
+const fields = mobileTextFirst ? ['content', 'image'] : ['image', 'content'];
 const styles = getSectionStyles(layout);
+if (row && styles['--section-gap']) styles['--row-layout-gap'] = styles['--section-gap'];
 const background = resolvePaletteColor(colors?.customBackground, colors?.background, 'transparent', true);
 if (background !== 'transparent') styles['--image-text-background'] = background;
 if (colors?.customText || (colors?.text && colors.text !== 'default')) {
   styles['--image-text-color'] = resolvePaletteColor(colors.customText, colors.text, 'text');
 }
+
+function selected(value?: string | null) {
+  return value && value !== 'default' ? value : undefined;
+}
 ---
 
-<section class="section page-section image-with-text" style={styles} data-tina-field={tinaField(section) || undefined}
-  data-split={split ? '' : undefined} data-text-first={textFirst ? '' : undefined} data-image-width={layout?.mediaWidth}
-  data-image-ratio={section.imageRatio && section.imageRatio !== 'adapt' ? section.imageRatio : undefined}
-  data-text-alignment={layout?.alignment} data-vertical-alignment={layout?.verticalPosition}
+<section class="section page-section image-with-text" style={styles} data-tina-field={row?.editorField || tinaField(section) || undefined}
+  data-split={split ? '' : undefined} data-text-first={textFirst ? '' : undefined} data-image-width={imageWidth}
+  data-image-ratio={imageRatio && imageRatio !== 'adapt' ? imageRatio : undefined}
+  data-text-alignment={alignment} data-mobile-text-alignment={row ? mobileAlignment : undefined} data-vertical-alignment={verticalPosition}
   data-colored-background={background !== 'transparent' ? '' : undefined}>
   {fields.map((field) => field === 'image'
     ? (placeholder ? <div class="section-placeholder-media" aria-hidden="true"></div>

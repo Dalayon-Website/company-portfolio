@@ -7,14 +7,16 @@ import type { EditorBlogData, EditorProjectData } from './data';
 
 interface Props {
   entry: EditorProjectData | EditorBlogData;
-  index: { href: string; label: string };
+  kind: 'project' | 'blog';
 }
 
-const { entry, index } = Astro.props;
+const { entry, kind } = Astro.props;
+const isProject = kind === 'project';
+const index = isProject ? { href: '/work/', label: 'All work' } : undefined;
 ---
 
-<HomeSections data={{ ...entry, sections: entry.sections ?? defaultStorySections }} showTitle>
-  <ArticleStory entry={entry} index={index} slot="story">
+<HomeSections data={{ ...entry, sections: entry.sections ?? defaultStorySections }} showTitle preview>
+  <ArticleStory entry={entry} collection={kind} index={index} slot="story">
     <TinaMarkdown content={entry.body} />
   </ArticleStory>
 </HomeSections>

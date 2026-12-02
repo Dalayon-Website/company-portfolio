@@ -44,7 +44,7 @@ for (const [device, size] of [['desktop', settings.brand?.logoHeightDesktop], ['
   'site-header--compact': layout?.height === 'compact',
   'site-header--sticky': layout?.sticky,
   'site-header--collapsible': collapsible,
-  'site-header--bordered': layout?.border !== 'none',
+  'site-header--bordered': layout?.border === 'line',
 }]} style={styles} data-tina-field={tinaField(section) || undefined}>
   <div class="site-header__top" style={rowStyles(colors)}>
     <div class="site-header__row">

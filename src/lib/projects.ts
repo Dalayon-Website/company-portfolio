@@ -2,8 +2,8 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Project = CollectionEntry<'projects'>;
 
-export async function getProjects() {
-  const projects = await getCollection('projects', ({ data }) => import.meta.env.DEV || !data.draft);
+export async function getProjects(includeDrafts = false) {
+  const projects = await getCollection('projects', ({ data }) => includeDrafts || !data.draft);
   return projects.sort((a, b) => a.data.title.localeCompare(b.data.title));
 }
 

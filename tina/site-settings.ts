@@ -2,6 +2,7 @@ import type { Collection, TinaField } from 'tinacms';
 import { isInquiryEmail } from '../src/lib/site-links';
 import { isHexColor, sitePalette, siteStyleOptions } from '../src/lib/site-theme';
 import { globalSeoField } from './seo';
+import { articleCategoryManagementField } from './article-category';
 
 function options(choices: Record<string, { label: string }>) {
   return Object.entries(choices).map(([value, { label }]) => ({ value, label }));
@@ -63,6 +64,7 @@ export const settingsCollection: Collection = {
       ],
     },
     globalSeoField,
+    articleCategoryManagementField,
     {
       type: 'object',
       name: 'colors',

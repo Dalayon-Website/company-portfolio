@@ -8,10 +8,13 @@ import { footerCollection, headerCollection } from './layout-groups';
 import { keepGroupDraft, pageGroupLabel, withPageControls } from './page-groups';
 import { sectionsField, sitePageSectionsField, storySectionsField } from './page-sections';
 import { pageSeoField } from './seo';
+import { articleSeoField } from './article-seo';
+import { articleCategoryField } from './article-category';
 import { organizeAdminMenu } from './admin-menu';
 import { trackPreviewEdits } from './preview-history';
 import { copyDefault, richCopyField } from './rich-copy';
 import { installPreviewToolbar } from './preview-toolbar';
+import { publishingStatusField } from './publishing-status';
 
 const hideTitleField: TinaField = {
   type: 'boolean', name: 'hideTitle', label: 'Hide page title',
@@ -52,45 +55,55 @@ const pages: Collection = {
   fields: [
     { type: 'string', name: 'title', label: 'Page title', isTitle: true, required: true },
     hideTitleField,
-    { type: 'boolean', name: 'draft', label: 'Draft', description: 'Keep this on until the page is ready to publish.' },
+    publishingStatusField,
     { type: 'boolean', name: 'showInNavigation', label: 'Show in main navigation' },
     pageSeoField,
     sitePageSectionsField,
   ],
 };
 
-function articleFields(titleLabel: string): TinaField[] {
-  return [
-    { type: 'string', name: 'title', label: titleLabel, isTitle: true, required: true },
-    hideTitleField,
-    {
-      ...richCopyField('summary', 'Summary', 'inline'), required: true,
-      ui: { validate: (value: unknown) => copyText(value) ? undefined : 'Enter a summary.' },
-    },
-    { type: 'image', name: 'cover', label: 'Cover image' },
-    { type: 'string', name: 'coverAlt', label: 'Cover image description' },
-  ];
+function articleTitleField(label: string): TinaField {
+  return { type: 'string', name: 'title', label, isTitle: true, required: true };
 }
 
-const articleDraftField: TinaField = {
-  type: 'boolean', name: 'draft', label: 'Draft',
-  description: 'Keep this on until the article is ready to publish.',
-};
+const articleDetails: TinaField[] = [
+  hideTitleField,
+  {
+    ...richCopyField('summary', 'Summary', 'inline'), required: true,
+    ui: { validate: (value: unknown) => copyText(value) ? undefined : 'Enter a summary.' },
+  },
+  { type: 'image', name: 'cover', label: 'Cover image' },
+  { type: 'string', name: 'coverAlt', label: 'Cover image description' },
+];
+
+const articleAuthor: TinaField = { type: 'string', name: 'author', label: 'Author' };
+const newArticle = () => ({ draft: true, date: new Date().toISOString(), sections: defaultStorySections });
 
 const projects: Collection = {
   name: 'project',
   label: 'Case studies',
   path: 'src/content/projects',
   format: 'md',
-  ui: { router: ({ document }) => '/_cms/work/' + document._sys.relativePath.replace(/\.md$/, '') },
-  defaultItem: () => ({ draft: true, sections: defaultStorySections }),
+  ui: {
+    router: ({ document }) => '/_cms/work/' + document._sys.relativePath.replace(/\.md$/, ''),
+    filename: {
+      description: 'The case study URL. For example, studio-project opens at /work/studio-project/.',
+      slugify: ({ title }) => makeSitePageSlug(typeof title === 'string' ? title : ''),
+      parse: makeSitePageSlug,
+    },
+  },
+  defaultItem: newArticle,
   fields: [
-    ...articleFields('Project title'),
-    { type: 'boolean', name: 'featured', label: 'Show under Featured work' },
-    articleDraftField,
-    pageSeoField,
-    storySectionsField('Case study story'),
+    articleTitleField('Case study title'),
     { type: 'rich-text', name: 'body', label: 'Story content', isBody: true },
+    publishingStatusField,
+    articleAuthor,
+    articleCategoryField('project'),
+    { type: 'datetime', name: 'date', label: 'Case study date' },
+    ...articleDetails,
+    { type: 'boolean', name: 'featured', label: 'Show under Featured work' },
+    articleSeoField('project'),
+    storySectionsField('Case study story'),
   ],
 };
 
@@ -108,14 +121,17 @@ const blogs: Collection = {
       parse: makeSitePageSlug,
     },
   },
-  defaultItem: () => ({ draft: true, date: new Date().toISOString(), sections: defaultStorySections }),
+  defaultItem: newArticle,
   fields: [
-    ...articleFields('Post title'),
+    articleTitleField('Blog title'),
+    { type: 'rich-text', name: 'body', label: 'Content', isBody: true },
+    publishingStatusField,
+    articleAuthor,
+    articleCategoryField('blog'),
     { type: 'datetime', name: 'date', label: 'Post date' },
-    articleDraftField,
-    pageSeoField,
+    ...articleDetails,
+    articleSeoField('blog'),
     storySectionsField('Blog post'),
-    { type: 'rich-text', name: 'body', label: 'Post content', isBody: true },
   ],
 };
 
@@ -123,6 +139,7 @@ export default defineConfig({
   branch: 'main',
   build: { publicFolder: '.tina-local', outputFolder: 'admin' },
   media: { tina: { publicFolder: 'public', mediaRoot: 'uploads' } },
+  search: { tina: { stopwordLanguages: ['eng'] } },
   cmsCallback: (cms) => {
     organizeAdminMenu();
     installPreviewToolbar(cms);

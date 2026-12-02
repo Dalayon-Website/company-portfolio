@@ -19,7 +19,7 @@ const { Content } = await render(post);
 <Layout page={post.data} includeSiteName>
   <main>
     <HomeSections data={{ ...post.data, sections: post.data.sections ?? defaultStorySections }} showTitle>
-      <ArticleStory entry={post.data} index={{ href: '/blog/', label: 'All posts' }} slot="story">
+      <ArticleStory entry={post.data} collection="blog" slot="story">
         <Content />
       </ArticleStory>
     </HomeSections>

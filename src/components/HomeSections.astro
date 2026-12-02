@@ -7,13 +7,17 @@ import ContentList from './ContentList.astro';
 import HeroSection from './HeroSection.astro';
 import ImageWithTextSection from './ImageWithTextSection.astro';
 import MarqueeStrip from './MarqueeStrip.astro';
+import MulticolumnSection from './MulticolumnSection.astro';
+import MultirowSection from './MultirowSection.astro';
 import RichCopy from './RichCopy.astro';
 import RichTextSection from './RichTextSection.astro';
 import SectionPhoto from './SectionPhoto.astro';
 import SlideshowSection from './SlideshowSection.astro';
+import VideoSection from './VideoSection.astro';
 import { getProjects, projectPath } from '../lib/projects';
 import { marqueeDefaultWidth } from '../lib/marquee';
 import { blogPostPath, getBlogPosts } from '../lib/blogs';
+import { allArticleCategories, filterArticleCategories, visibleArticleCategory, type RemovedArticleCategories } from '../lib/article-categories';
 import { getSectionType, isFeaturedProjectLimit, type PageTemplate } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
@@ -24,10 +28,13 @@ import { resolvePaletteColor } from '../lib/site-theme';
 interface Props {
   data: PageTemplate;
   showTitle?: boolean;
+  preview?: boolean;
   inquiryEmail?: string | null;
+  removedArticleCategories?: RemovedArticleCategories | null;
 }
 
-const { data, showTitle = false, inquiryEmail = siteSettings.navigation?.inquiryEmail } = Astro.props;
+const { data, showTitle = false, preview = false, inquiryEmail = siteSettings.navigation?.inquiryEmail,
+  removedArticleCategories = siteSettings.removedArticleCategories } = Astro.props;
 const sections = (data.sections ?? []).flatMap((section, sectionIndex) => {
   if (!section || section.hidden) return [];
   return [{ section, sectionIndex, type: getSectionType(section) }];
@@ -40,10 +47,11 @@ const [projects, posts] = await Promise.all([
   sections.some(({ type }) => type === 'work' || type === 'listing') ? getProjects() : [],
   sections.some(({ type }) => type === 'posts') ? getBlogPosts() : [],
 ]);
-const projectLinks = projects.map((project) => ({ ...project.data, href: projectPath(project) }));
+const projectLinks = projects.map((project) => ({ ...project.data, href: projectPath(project),
+  category: visibleArticleCategory(project.data.category, removedArticleCategories?.project) }));
 const featured = projectLinks.filter(({ featured }) => featured);
-const postLinks = posts.map((post) => ({ ...post.data, href: blogPostPath(post) }));
-const emptyProjects = 'Case studies will appear here as they are published.';
+const postLinks = posts.map((post) => ({ ...post.data, href: blogPostPath(post),
+  category: visibleArticleCategory(post.data.category, removedArticleCategories?.blog) }));
 ---
 
 {titleIndex === -1 && (showTitle && !data.hideTitle ? (
@@ -79,8 +87,13 @@ const emptyProjects = 'Case studies will appear here as they are published.';
   }
 
   const hideMarqueeHeading = type === 'marquee' && section.layout?.showMarqueeHeading !== true;
+  const hideColumnHeading = type === 'multicolumn' && section.layout?.showColumnHeading === false;
+  const hideRowHeading = type === 'multirow' && (section.layout?.showRowHeading === false || !copyText(section.heading));
   const { projectLayout, desktopColumns, mobileColumns, projectLimit } = section.layout ?? {};
   const featuredLimit = isFeaturedProjectLimit(projectLimit) ? projectLimit : undefined;
+  const projectCategoryFilter = visibleArticleCategory(section.projectCategoryFilter, removedArticleCategories?.project);
+  const emptyProjects = projectCategoryFilter && projectCategoryFilter !== allArticleCategories
+    ? 'No published case studies in this category yet.' : 'Case studies will appear here as they are published.';
   const photos = (section.photos ?? []).filter((photo): photo is SectionPhotoData => Boolean(photo && !photo.hidden && sectionImagePath(photo.image)));
   return (
     <section
@@ -88,6 +101,10 @@ const emptyProjects = 'Case studies will appear here as they are published.';
         'additional-section': extra,
         'additional-section--colored': styles['--additional-background'],
         'newsletter-section': type === 'newsletter',
+        'faq-section': type === 'faq',
+        'blog-section': type === 'posts',
+        'multicolumn-section': type === 'multicolumn',
+        'multirow-section': type === 'multirow',
         'marquee-section--edge': type === 'marquee' && (section.layout?.sectionWidth || marqueeDefaultWidth) === marqueeDefaultWidth,
         'section-with-gap': styles['--section-gap'],
       }]}
@@ -95,7 +112,7 @@ const emptyProjects = 'Case studies will appear here as they are published.';
       data-tina-field={tinaField(section) || undefined}
     >
       {copyText(section.eyebrow) && <p class="section-eyebrow" data-tina-field={tinaField(section, 'eyebrow') || undefined}><RichCopy value={section.eyebrow} inline /></p>}
-      <Heading class:list={{ 'visually-hidden': hideHeading || hideMarqueeHeading }} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
+      <Heading class:list={{ 'visually-hidden': hideHeading || hideMarqueeHeading || hideColumnHeading || hideRowHeading }} data-tina-field={tinaField(section, 'heading') || undefined}><RichCopy value={section.heading} inline /></Heading>
       {copyText(section.body) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'body') || undefined}><RichCopy value={section.body} /></div>}
       {copyText(section.supportingText) && <div class="section-copy rich-copy" data-tina-field={tinaField(section, 'supportingText') || undefined}><RichCopy value={section.supportingText} /></div>}
       {type === 'gallery' && photos.length > 0 && (
@@ -104,13 +121,18 @@ const emptyProjects = 'Case studies will appear here as they are published.';
         </div>
       )}
       {type === 'work' && (
-        <ContentList entries={featured.slice(0, featuredLimit)} emptyMessage={emptyProjects}
+        <ContentList entries={filterArticleCategories(featured, projectCategoryFilter).slice(0, featuredLimit)} emptyMessage={emptyProjects}
           layout={projectLayout === 'list' ? 'list' : 'grid'} desktopColumns={desktopColumns} mobileColumns={mobileColumns} />
       )}
-      {type === 'listing' && <ContentList entries={projectLinks} emptyMessage={emptyProjects} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
-      {type === 'posts' && <BlogPostsSection section={section} entries={postLinks} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
+      {type === 'listing' && <ContentList entries={filterArticleCategories(projectLinks, projectCategoryFilter)} emptyMessage={emptyProjects} heading={Heading === 'h1' ? 'h2' : 'h3'} />}
+      {type === 'posts' && <BlogPostsSection section={section} entries={postLinks}
+        categoryFilter={visibleArticleCategory(section.blogCategoryFilter, removedArticleCategories?.blog)}
+        heading={Heading === 'h1' ? 'h2' : 'h3'} preview={preview} />}
+      {type === 'video' && <VideoSection section={section} />}
+      {type === 'multicolumn' && <MulticolumnSection section={section} />}
+      {type === 'multirow' && <MultirowSection section={section} />}
       {type === 'marquee' && <MarqueeStrip section={section} />}
-      {extra && type !== 'posts' && type !== 'marquee' && (
+      {(type === 'newsletter' || type === 'faq') && (
         <AdditionalSectionContent type={type} section={section} sectionIndex={sectionIndex} primary={index === firstNewsletterIndex} />
       )}
     </section>

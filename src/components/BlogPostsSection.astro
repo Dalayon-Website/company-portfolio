@@ -2,57 +2,109 @@
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
 import SectionPhoto from './SectionPhoto.astro';
+import { allArticleCategories, articleCategoryLabel, filterArticleCategories } from '../lib/article-categories';
 import { isFeaturedProjectLimit, type PageSection } from '../lib/page-sections';
-import type { RichCopy as CopyValue } from '../lib/rich-copy';
+import { copyText, type RichCopy as CopyValue } from '../lib/rich-copy';
+
+interface Entry {
+  href: string;
+  title: string;
+  summary: CopyValue;
+  cover?: string | null;
+  coverAlt?: string | null;
+  date?: Date | null;
+  author?: string | null;
+  category?: string | null;
+}
 
 interface Props {
   section: PageSection;
-  entries: { href: string; title: string; summary: CopyValue; cover?: string | null; coverAlt?: string | null }[];
+  entries: Entry[];
+  categoryFilter?: string | null;
   heading: 'h2' | 'h3';
+  preview: boolean;
 }
 
-const { section, entries, heading: Heading } = Astro.props;
-const { layout } = section;
+const { section, entries, categoryFilter, heading: Heading, preview } = Astro.props;
+const { layout, blogCard } = section;
 const limit = isFeaturedProjectLimit(layout?.projectLimit) ? layout.projectLimit : undefined;
-const posts = entries.slice(0, limit);
-const showPlaceholders = posts.length === 0 && Boolean(tinaField(section));
-const placeholderCount = showPlaceholders ? Math.min(limit ?? 4, 4) : 0;
-const cardCount = posts.length || placeholderCount;
-const useCarousel = layout?.blogLayout === 'carousel' && cardCount > 1;
-const display = useCarousel ? 'carousel' : layout?.blogLayout === 'editorial' ? 'editorial' : 'grid';
-const List = useCarousel ? 'blog-post-carousel' : 'div';
-const desktopColumns = Math.min(cardCount, Number(['1', '2', '3', '4'].find((value) => value === layout?.desktopColumns) ?? '3'));
-const mobileColumns = layout?.mobileColumns === '2' && cardCount > 1 ? '2' : '1';
+const filterByCategory = Boolean(categoryFilter && categoryFilter !== allArticleCategories);
+const matchingPosts = filterArticleCategories(entries, categoryFilter);
+const posts = matchingPosts.slice(0, limit);
+const showPlaceholders = preview && posts.length === 0 && Boolean(tinaField(section));
+const cards = showPlaceholders ? Array.from({ length: Math.min(limit ?? 3, 8) }, () => null) : posts;
+const carousel = layout?.blogLayout === 'carousel' && cards.length > 1;
+const mobileCarousel = !carousel && layout?.blogMobileCarousel === true && cards.length > 1;
+const display = carousel ? 'carousel' : layout?.blogLayout === 'editorial' ? 'editorial' : 'grid';
+const List = carousel || mobileCarousel ? 'blog-post-carousel' : 'div';
+const desktopColumns = Math.min(cards.length, Number(['1', '2', '3', '4'].find((value) => value === layout?.desktopColumns) ?? '3'));
+const mobileColumns = layout?.mobileColumns === '2' && cards.length > 1 ? '2' : '1';
+const navigation = layout?.blogCarouselIcon || 'arrows';
+const formatDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
+const editorialPositions = ['8 / span 5', '1 / span 6', '4 / span 9', '1 / span 9'];
+
+function gap(value?: number | null) {
+  return typeof value === 'number' && value >= 0 && value <= 100 ? value + 'px' : undefined;
+}
 ---
 
-{cardCount > 0 ? (
-  <List class="blog-posts" data-display={display}
+{cards.length ? (
+  <List class="blog-posts" data-display={display} data-mobile-carousel={mobileCarousel ? '' : undefined}
+    data-mobile-card-size={layout?.blogMobileCardSize} data-image-ratio={blogCard?.imageRatio || 'square'}
+    data-card-alignment={blogCard?.alignment} data-navigation={navigation} data-icon-shape={layout?.blogCarouselIconShape}
     style={{
       '--additional-columns-desktop': desktopColumns,
       '--additional-columns-mobile': mobileColumns,
-      '--blog-featured-span': Math.min(desktopColumns, 2),
+      '--blog-columns-gap': gap(layout?.blogColumnGap),
+      '--blog-rows-gap': gap(layout?.blogRowGap),
     }}>
-    <ul class="blog-posts__list" tabindex={useCarousel ? 0 : undefined} aria-label={useCarousel ? 'Blog posts carousel' : undefined}>
-      {Array.from({ length: placeholderCount }, () => (
-        <li class="section-placeholder-card">
-          <div class="section-placeholder-media" aria-hidden="true"></div>
-          <Heading>Post title</Heading>
-          <p>Post summary</p>
-        </li>
-      ))}
-      {posts.map(({ cover, coverAlt, href, title, summary }) => (
-        <li>
-          <SectionPhoto photo={{ image: cover, alt: coverAlt }} loading="lazy" />
-          <Heading><a href={href}>{title}</a></Heading>
-          <p><RichCopy value={summary} inline /></p>
-        </li>
-      ))}
+    <ul class="blog-posts__list" role="list" aria-label="Blog posts">
+      {cards.map((post, index) => {
+        const date = blogCard?.showDate !== false ? post?.date : undefined;
+        const category = articleCategoryLabel(post?.category, 'blog');
+        const author = blogCard?.showAuthor !== false ? post?.author?.trim() : undefined;
+        const slot = index % editorialPositions.length;
+        return (
+          <li class="blog-posts__item" style={display === 'editorial' ? {
+            '--editorial-column': editorialPositions[slot],
+            '--editorial-row': Math.floor(index / editorialPositions.length) * 3 + Math.max(1, slot),
+          } : undefined}>
+            <article class:list={['blog-posts__card', { 'section-placeholder-card': !post }]}>
+              {blogCard?.showImage !== false && (post
+                ? <SectionPhoto photo={{ image: post.cover, alt: post.coverAlt }} loading="lazy" />
+                : <div class="blog-posts__placeholder section-placeholder-media" aria-hidden="true"></div>)}
+              <div class="blog-posts__copy">
+                <Heading>
+                  {post ? <a class="blog-posts__link" href={post.href}>{post.title}</a> : 'Post title'}
+                </Heading>
+                {(date || author || category || (!post && (blogCard?.showAuthor !== false || blogCard?.showDate !== false))) && (
+                  <div class="blog-posts__meta">
+                    {category && <span>{category}</span>}
+                    {(author || (!post && blogCard?.showAuthor !== false)) && <span>{author ? 'By ' + author : 'Author'}</span>}
+                    {date ? <time datetime={date.toISOString().slice(0, 10)}>{formatDate.format(date)}</time>
+                      : !post && blogCard?.showDate !== false && <span>Post date</span>}
+                  </div>
+                )}
+                {blogCard?.showSummary !== false && (!post || copyText(post.summary)) && (
+                  <p class="blog-posts__summary">
+                    {post ? <RichCopy value={post.summary} inline links={false} /> : 'Post summary'}
+                  </p>
+                )}
+              </div>
+            </article>
+          </li>
+        );
+      })}
     </ul>
-    {useCarousel && (
+    {(carousel || mobileCarousel) && navigation !== 'none' && (
       <div class="blog-posts__controls" hidden>
-        <button type="button" class="button button-secondary" data-blog-previous>Previous</button>
-        <button type="button" class="button button-secondary" data-blog-next>Next</button>
+        <button type="button" aria-label="Previous post" data-blog-previous>
+          <span aria-hidden="true">{navigation === 'chevrons' ? '‹' : '←'}</span>
+        </button>
+        <button type="button" aria-label="Next post" data-blog-next>
+          <span aria-hidden="true">{navigation === 'chevrons' ? '›' : '→'}</span>
+        </button>
       </div>
     )}
   </List>
-) : <p>No blog posts yet.</p>}
+) : <p>{filterByCategory ? 'No published posts in this category yet.' : 'No published blog posts yet.'}</p>}

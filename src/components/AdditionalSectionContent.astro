@@ -1,15 +1,9 @@
 ---
 import { tinaField } from '@tinacms/astro/tina-field';
-import ImageWithTextSection from './ImageWithTextSection.astro';
 import RichCopy from './RichCopy.astro';
-import SectionPhoto from './SectionPhoto.astro';
-import type { ContentCard, PageSection } from '../lib/page-sections';
+import type { PageSection } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
-import { sectionImagePath } from '../lib/section-media';
 import { staticFormAttributes } from '../lib/site-forms';
-import { isInternalSiteLink } from '../lib/site-links';
-import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
-import { getVideoSource, videoCaptionPath } from '../lib/video-media';
 
 interface Props {
   type?: string | null;
@@ -30,27 +24,7 @@ const submission = !preview && type === 'newsletter'
 const emailId = 'newsletter-email-' + sectionIndex;
 const questions = (section.questions ?? []).flatMap((item, index) =>
   item && !item.hidden && (item.question?.trim() || editorPreview) ? [{ item, index }] : []);
-const columns = visibleCards(section.columns);
-const rows = visibleCards(section.rows);
-
-function visibleCards(cards?: ReadonlyArray<ContentCard | null> | null) {
-  return (cards ?? []).flatMap((card, index) => {
-    if (!card || card.hidden) return [];
-    const hasContent = copyText(card.heading) || copyText(card.body) || card.image || card.mobileImage || (card.buttonLabel && card.primaryHref);
-    return hasContent || editorPreview ? [{ card, index, placeholder: !hasContent }] : [];
-  });
-}
-const paths = columns.some(({ card }) => isInternalSiteLink(card.primaryHref?.trim() ?? ''))
-  ? (await getPublishedNavigation()).publishedPaths : undefined;
-const video = getVideoSource(section.video?.url);
-const poster = sectionImagePath(section.video?.poster);
-const captions = videoCaptionPath(section.video?.captions);
-const videoTitle = section.video?.title?.trim() || copyText(section.heading) || 'Video';
-const desktopColumns = ['1', '2', '3', '4'].find((value) => value === layout?.desktopColumns) ?? '3';
-const mobileColumns = layout?.mobileColumns === '2' ? '2' : '1';
 const displayQuestions = questions.length ? questions : Array.from({ length: editorPreview ? 3 : 0 }, () => null);
-const displayColumns = columns.length ? columns : Array.from({ length: editorPreview ? Math.max(Number(desktopColumns), Number(mobileColumns)) : 0 }, () => null);
-const displayRows = rows.length ? rows : Array.from({ length: editorPreview ? 2 : 0 }, () => null);
 ---
 
 {type === 'newsletter' && (
@@ -63,67 +37,20 @@ const displayRows = rows.length ? rows : Array.from({ length: editorPreview ? 2 
   </Form>
 )}
 
-{type === 'video' && (video ? (
-  video.kind === 'file' ? (
-    <video class="content-video" src={video.src} poster={poster} aria-label={videoTitle}
-      controls playsinline preload="metadata" loop={section.video?.loop === true}
-      data-tina-field={tinaField(section, 'video') || undefined}>
-      {captions && <track kind="captions" src={captions} srclang="en" label="English" />}
-    </video>
-  ) : (
-    <iframe class="content-video content-video--embed" src={video.src} title={videoTitle}
-      loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
-      referrerpolicy="strict-origin-when-cross-origin" data-tina-field={tinaField(section, 'video') || undefined}></iframe>
-  )
-) : editorPreview && (
-  <div class="content-video section-placeholder-media section-placeholder-media--video"
-    data-tina-field={tinaField(section, 'video') || undefined}>
-    {poster && <img src={poster} alt="" loading="lazy" />}
-    <span>{section.video?.url?.trim() ? 'Enter a supported video URL' : 'Add a video URL'}</span>
-  </div>
-))}
-
 {type === 'faq' && displayQuestions.length > 0 && (
-  <div class="faq-list">
+  <div class:list={['faq-list', { 'faq-list--bordered': layout?.showQuestionBorders === true }]}>
     {displayQuestions.map((entry, visibleIndex) => (
       <details open={visibleIndex === 0 && layout?.openFirstQuestion === true}
         data-tina-field={entry ? tinaField(section, 'questions', entry.index) || undefined : undefined}>
-        <summary>{entry?.item.question?.trim() ? entry.item.question : 'Add a question'}</summary>
-        {copyText(entry?.item.answer) ? <div class="rich-copy"><RichCopy value={entry?.item.answer} /></div>
-          : editorPreview && <p class="rich-copy section-placeholder-text">Add an answer</p>}
+        <summary>
+          <span>{entry?.item.question?.trim() ? entry.item.question : 'Add a question'}</span>
+          <span class="faq-list__caret" aria-hidden="true"></span>
+        </summary>
+        <div class="faq-list__content">
+          {copyText(entry?.item.answer) ? <div class="faq-list__answer rich-copy"><RichCopy value={entry?.item.answer} /></div>
+            : editorPreview && <p class="faq-list__answer section-placeholder-text">Add an answer</p>}
+        </div>
       </details>
-    ))}
-  </div>
-)}
-
-{type === 'multicolumn' && displayColumns.length > 0 && (
-  <ul class="multicolumn-list" style={{ '--additional-columns-desktop': desktopColumns, '--additional-columns-mobile': mobileColumns }}>
-    {displayColumns.map((entry) => {
-      if (!entry || entry.placeholder) return (
-        <li class="section-placeholder-card" data-tina-field={entry ? tinaField(section, 'columns', entry.index) || undefined : undefined}>
-          <div class="section-placeholder-media" aria-hidden="true"></div>
-          <h3>Add column content</h3>
-        </li>
-      );
-      const { card, index } = entry;
-      const [link] = getVisibleLinks([{ href: card.primaryHref?.trim(), label: card.buttonLabel }], paths);
-      return (
-        <li data-tina-field={tinaField(section, 'columns', index) || undefined}>
-          <SectionPhoto photo={card} loading="lazy" />
-          {copyText(card.heading) && <h3><RichCopy value={card.heading} inline /></h3>}
-          {copyText(card.body) && <div class="rich-copy"><RichCopy value={card.body} /></div>}
-          {link && <a class:list={['button', { 'button-secondary': card.buttonStyle === 'secondary' }]} href={link.href}>{link.label}</a>}
-        </li>
-      );
-    })}
-  </ul>
-)}
-
-{type === 'multirow' && displayRows.length > 0 && (
-  <div class="multirow-list">
-    {displayRows.map((entry, index) => (
-      <ImageWithTextSection section={entry?.card ?? {}} row placeholder={!entry || entry.placeholder}
-        defaultTextFirst={layout?.rowOrder === 'textFirst' || (layout?.rowOrder !== 'imageFirst' && index % 2 === 1)} />
     ))}
   </div>
 )}

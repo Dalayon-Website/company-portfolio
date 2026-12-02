@@ -97,6 +97,11 @@
       "body": "",
       "eyebrow": "",
       "supportingText": "",
+      "layout": {
+        "openFirstQuestion": true,
+        "showQuestionBorders": true
+      },
+      "hidden": false,
       "_template": "faq"
     },
     {

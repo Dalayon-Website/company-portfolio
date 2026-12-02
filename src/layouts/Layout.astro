@@ -45,6 +45,31 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
     {preview && <script is:inline type="module" src={announcementScript}></script>}
     {preview && <script is:inline type="module" src={heroScreenHeightScript}></script>}
     <script>
+      if (import.meta.hot) {
+        const editorFrame = window.parent !== window && document.documentElement.hasAttribute('data-editor-preview');
+        let latestTinaUpdate: MessageEvent | undefined;
+        if (editorFrame) {
+          window.addEventListener('message', (event) => {
+            if (event.isTrusted && event.origin === window.location.origin && event.source === window.parent &&
+              event.data?.type === 'updateData' && typeof event.data.id === 'string') latestTinaUpdate = event;
+          });
+        }
+
+        import.meta.hot.on('dalayon:content-updated', (update?: { refreshPreview?: boolean }) => {
+          if (!editorFrame) {
+            window.location.reload();
+            return;
+          }
+
+          // Ask the Tina bridge to render again with the current edits and the newly saved server data.
+          if (update?.refreshPreview !== false && latestTinaUpdate) window.dispatchEvent(new MessageEvent('message', {
+            data: latestTinaUpdate.data,
+            origin: latestTinaUpdate.origin,
+            source: latestTinaUpdate.source,
+          }));
+          window.parent.postMessage({ type: 'dalayon:content-updated' }, window.location.origin);
+        });
+      }
       if (document.documentElement.hasAttribute('data-editor-preview') ||
         document.querySelector('site-slideshow[data-slideshow-multiple]')) {
         void import('../scripts/slideshow.js');
@@ -54,6 +79,9 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
       }
       if (document.documentElement.hasAttribute('data-editor-preview') || document.querySelector('site-marquee')) {
         void import('../scripts/marquee.js');
+      }
+      if (document.documentElement.hasAttribute('data-editor-preview') || document.querySelector('site-video-player')) {
+        void import('../scripts/video-player.js');
       }
     </script>
   </head>

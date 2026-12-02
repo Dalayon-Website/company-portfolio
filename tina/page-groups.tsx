@@ -6,6 +6,7 @@ import { normalizeSectionPadding, sectionPaddingMax, sectionPaddingNames, sectio
 import { sectionImagePath } from '../src/lib/section-media';
 import { editorTemplateUrl, navigateEditorPage, useEditorPages } from './editor-pages';
 import { sameEditorValue } from './preview-history';
+import { VisibilityBadge } from './publishing-status';
 import { Chevron, Disclosure, outlineItemLabel, SectionOutline, showSectionField, useDisclosureState } from './section-outline';
 import { outlineStyles } from './section-outline-styles';
 import { attachPreviewHover, attachPreviewSelection } from './preview-selection';
@@ -85,7 +86,7 @@ export function keepGroupDraft(form: Form) {
   const draft: GroupDraft = {};
   drafts.set(path, draft);
 
-  // Saving can reload the preview and recreate Tina's forms for the same page.
+  // A development reload can recreate Tina's forms for the same page.
   if (previous) {
     const current = form.values ?? {};
     const fields = new Set([...Object.keys(current), ...Object.keys(previous)]);
@@ -210,6 +211,7 @@ type InlineSettings = {
   headerIndex?: number;
   hero?: boolean;
   featuredWork?: boolean;
+  blogPosts?: boolean;
   slideIndex?: number;
 };
 
@@ -292,11 +294,18 @@ const sectionSettingsOrder: Record<string, string[]> = {
   announcement: ['rotation', '_appearance', '_typography', '_padding'],
   footer: ['_content', '_links', 'sectionWidth', 'contentGap', '_appearance', '_typography', '_padding'],
   contact: ['_content', 'form', '_links', 'layout', '_typography', '_padding'],
+  posts: ['blogCategoryFilter', '_content', 'layout', 'blogCard', '_typography', 'colors', '_padding'],
+  video: ['video', 'videoCaption', '_content', 'layout', '_typography', 'colors', '_padding'],
+  work: ['projectCategoryFilter', '_content', 'layout', '_typography', '_padding'],
+  listing: ['projectCategoryFilter', '_content', 'layout', '_typography', '_padding'],
 };
 const defaultSettingsOrder = ['_image', 'video', '_content', '_button', '_links', 'layout', '_typography', 'colors', '_padding'];
 
 function organizeEditorFields(fields: AnyField[], panelPath: string, template?: string) {
   fields = splitSettingsGroup(fields, panelPath, 'layout', 'typography', 'Typography', sectionTypographyNames);
+  if (template === 'video') {
+    fields = fields.map((field) => field.name === panelPath + '.video' ? { ...field, defaultOpen: true } : field);
+  }
   if (template === 'hero') {
     fields = splitSettingsGroup(fields, panelPath, 'media', 'mobileMedia', 'Mobile media', ['mobileImage']);
   }
@@ -309,8 +318,13 @@ function organizeEditorFields(fields: AnyField[], panelPath: string, template?: 
   }
   fields = fields.map((field) => field.name === panelPath + '.layout' && isSettingsGroup(field)
     ? { ...field, fields: orderSettings(field.fields,
-      ['projectLayout', 'blogLayout', 'desktopColumns', 'mobileColumns', 'projectLimit', 'rowOrder',
-        'marqueeDirection', 'marqueeSpeed', 'marqueeGap', 'showMarqueeHeading', 'openFirstQuestion', 'imagePosition', 'direction', 'alignment', 'horizontalPosition',
+      ['projectLayout', 'blogLayout', 'blogMobileCarousel', 'desktopColumns', 'mobileColumns', 'projectLimit',
+        'showColumnHeading', 'columnAlignment', 'mobileColumnAlignment', 'columnVerticalAlignment', 'columnGap', 'columnRowGap', 'columnAppearance',
+        'blogMobileCardSize', 'blogColumnGap', 'blogRowGap', 'blogCarouselIcon', 'blogCarouselIconShape',
+        'showRowHeading', 'rowOrder', 'rowMobileOrder', 'rowImageWidth', 'rowImageRatio', 'rowAlignment',
+        'mobileRowAlignment', 'rowVerticalAlignment', 'rowGap', 'rowMediaGap',
+        'marqueeDirection', 'marqueeSpeed', 'marqueeGap', 'showMarqueeHeading', 'openFirstQuestion', 'showQuestionBorders',
+        'imagePosition', 'mobileImagePosition', 'direction', 'alignment', 'mobileAlignment', 'imageRatio', 'columnContentGap', 'horizontalPosition',
         'verticalPosition', 'mediaWidth', 'contentGap', 'sectionWidth', 'minimumHeight']) } : field);
 
   const priorityLists = ['slides', 'messages', 'photos', 'blocks', 'marqueeBlocks', 'questions', 'columns', 'rows'];
@@ -456,6 +470,7 @@ export function withPageControls(form: Form) {
         panelPath, activePath, headerIndex: headerPath && sectionPath ? Number(sectionPath[1]) : undefined,
         hero: heroPath === panelPath,
         featuredWork: template === 'work',
+        blogPosts: template === 'posts',
         slideIndex: carousel === 'slideshow' && slide ? Number(slide[3]) : undefined,
       });
       return { ...group, fields: [{ ...settingsHeaderField, label: group.label, panelPath, carousel, slideSelection }, ...fields] };
@@ -481,19 +496,22 @@ function SettingsAccordion({ tinaForm, field }: {
   const watchPlayback = field.name === panelPath + '.playback';
   const { paddingSource } = field;
   const relativeName = field.name.slice(panelPath.length + 1);
+  const watchVideo = relativeName === 'video';
   const heroAccordion = settings.hero ? relativeName : '';
   const watchHero = ['layout', 'media', 'colors', 'colors.overlay'].includes(heroAccordion);
   const watchFeaturedWork = settings.featuredWork && relativeName === 'layout';
+  const watchBlogLayout = settings.blogPosts && relativeName === 'layout';
   const slideOverlay = slideIndex !== undefined && relativeName === 'overlay';
   const sectionIndex = Number(panelPath.split('.')[1]);
   const { disclosures } = getPreviewState(window.location.hash);
   const targeted = isWithin(activePath, field.name) || field.leadingFields?.some(({ name }) => isWithin(activePath, name)) === true;
   const [open, setOpen] = useDisclosureState(disclosures, 'settings:' + tinaForm.id + ':' + field.name, targeted || field.defaultOpen === true);
-  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || watchFeaturedWork || slideOverlay
+  const subscribe = useCallback((refresh: () => void) => watchSecondRow || watchDisplay || watchPlayback || paddingSource || watchHero || watchFeaturedWork || watchBlogLayout || watchVideo || slideOverlay
     ? tinaForm.subscribe(refresh, { values: true })
-    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, watchFeaturedWork, slideOverlay, tinaForm]);
+    : () => {}, [watchSecondRow, watchDisplay, watchPlayback, paddingSource, watchHero, watchFeaturedWork, watchBlogLayout, watchVideo, slideOverlay, tinaForm]);
   const selection = useSyncExternalStore(subscribe, () => {
     const section = tinaForm.values?.sections?.[sectionIndex];
+    if (watchVideo) return section?.video?.source ?? 'auto';
     if (watchDisplay) return section?.rotation?.display;
     if (watchPlayback) {
       const playback = section?.playback;
@@ -503,6 +521,8 @@ function SettingsAccordion({ tinaForm, field }: {
     if (paddingSource) return sectionPaddingNames.filter((name) => section?.[paddingSource]?.[name] === 'custom').join(' ');
     if (watchSecondRow) return tinaForm.values?.sections?.[headerIndex]?.menu?.row;
     if (watchFeaturedWork) return section?.layout?.projectLayout ?? 'grid';
+    if (watchBlogLayout) return [section?.layout?.blogLayout || 'grid', section?.layout?.blogMobileCarousel ? 'on' : 'off',
+      section?.layout?.blogCarouselIcon || 'arrows'].join(':');
     if (heroAccordion === 'layout' || heroAccordion === 'media') return getHeroImagePosition(section?.layout?.imagePosition);
     if (heroAccordion === 'colors') {
       return getHeroImagePosition(section?.layout?.imagePosition) === 'banner' &&
@@ -518,8 +538,12 @@ function SettingsAccordion({ tinaForm, field }: {
   }, [activePath, targeted, setOpen]);
 
   const [autoRotate, navigation, controlsPosition, playPause] = watchPlayback ? String(selection).split(':') : [];
+  const [blogLayout, blogMobile, blogIcon] = watchBlogLayout ? String(selection).split(':') : [];
+  const blogCarousel = blogLayout === 'carousel' || blogMobile === 'on';
   const customPadding = paddingSource ? String(selection).split(' ') : [];
   const fields = (field.fields ?? []).filter(({ name }) => {
+    if (watchVideo && name === 'file') return selection === 'file';
+    if (watchVideo && name === 'captions') return selection !== 'embed';
     if (watchSecondRow && name === secondRowField) return selection === 'bottom';
     if (watchDisplay && name === 'columns') return selection === 'grid';
     if (watchDisplay && (name === 'autoRotate' || name === 'interval' || name === 'hideArrows')) return selection !== 'grid';
@@ -529,6 +553,13 @@ function SettingsAccordion({ tinaForm, field }: {
       return controlsPosition !== 'below' && ['both', 'arrows', 'arrows-counter'].includes(navigation);
     }
     if (watchFeaturedWork && (name === 'desktopColumns' || name === 'mobileColumns')) return selection !== 'list';
+    if (watchBlogLayout) {
+      if (name === 'desktopColumns') return blogLayout !== 'editorial';
+      if (name === 'mobileColumns') return blogLayout === 'grid' && !blogCarousel;
+      if (name === 'blogMobileCarousel' || name === 'blogRowGap') return blogLayout !== 'carousel';
+      if (name === 'blogMobileCardSize' || name === 'blogCarouselIcon') return blogCarousel;
+      if (name === 'blogCarouselIconShape') return blogCarousel && blogIcon !== 'none';
+    }
     if (heroAccordion === 'layout' && ['minimumHeight', 'horizontalPosition', 'verticalPosition'].includes(name)) return selection === 'banner';
     if ((heroAccordion === 'layout' && name === 'alignment') || (heroAccordion === 'media' && name === 'ratio')) return selection !== 'banner';
     if (heroAccordion === 'colors' && name === 'overlay') return selection === true;
@@ -650,7 +681,19 @@ function PageSettings({ form, active, activeFieldName, openTemplate, disclosures
   form: Form; active: boolean; activeFieldName?: string | null; openTemplate: () => void; disclosures: Map<string, boolean>;
 }) {
   const id = useId();
+  const helpId = useId();
+  const [helpOpen, setHelpOpen] = useState(false);
   const fields = form.fields.slice(0, form.fields.findIndex(({ name }) => name === 'sections'));
+  const showsVisibility = fields.some(({ name }) => name === 'draft');
+  const subscribe = useCallback((refresh: () => void) => showsVisibility
+    ? form.subscribe(refresh, { values: true, initialValues: true }) : () => {}, [form, showsVisibility]);
+  const visibility = useSyncExternalStore(subscribe, () => {
+    const published = form.values?.draft === false;
+    const saved = form.initialValues?.draft === false;
+    const status = published ? 'published' : 'draft';
+    return published === saved ? status : status + '-unsaved';
+  });
+  const isArticle = fields.some(({ name }) => name === 'category');
   const settingsFocus = active && (activeFieldName === pageSettingsPath || fields.some(({ name }) => name === activeFieldName));
   const [open, setOpen] = useDisclosureState(disclosures, pageSettingsPath, settingsFocus);
 
@@ -663,13 +706,22 @@ function PageSettings({ form, active, activeFieldName, openTemplate, disclosures
 
   return (
     <section className="dalayon-page-settings w-full">
-      <button type="button" className="dalayon-outline-toggle dalayon-page-settings-toggle"
-        aria-expanded={expanded} aria-controls={id} onClick={() => {
-          if (active) setOpen(!open);
-          else openTemplate();
-        }}>
-        <Chevron /> <strong>Page settings</strong>
-      </button>
+      <div className="dalayon-page-settings-heading">
+        <button type="button" className="dalayon-outline-toggle dalayon-page-settings-toggle"
+          aria-expanded={expanded} aria-controls={id} onClick={() => {
+            if (active) setOpen(!open);
+            else openTemplate();
+          }}>
+          <Chevron /> <strong>Page settings</strong>
+        </button>
+        {showsVisibility && <VisibilityBadge published={visibility.startsWith('published')} pending={visibility.endsWith('-unsaved')} />}
+        <button type="button" className="dalayon-page-settings-info" aria-label="About Page settings" aria-expanded={helpOpen}
+          aria-controls={helpId} onClick={() => setHelpOpen(!helpOpen)}>i</button>
+      </div>
+      <p id={helpId} className="dalayon-page-settings-help" hidden={!helpOpen}>
+        {isArticle ? 'Edit the title, content, visibility, author, category, and search listing here. Use Template to edit the page layout.'
+          : 'Edit this page’s title and search settings, along with its visibility and navigation when available. Use Template to edit its sections.'}
+      </p>
       <Disclosure id={id} open={expanded}>
         {active && (
           <div className="dalayon-settings-accordion-fields">

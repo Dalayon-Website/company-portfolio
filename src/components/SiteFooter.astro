@@ -80,7 +80,7 @@ const sections = (group.sections ?? []).flatMap((section) => {
       <div class="footer-group__section" style={styles}>
         <div class:list={['site-footer', {
           'site-footer--utilities': utility,
-          'site-footer--divided': !utility || section.layout?.dividerStyle !== 'none',
+          'site-footer--divided': utility && section.layout?.dividerStyle === 'line',
         }]} data-tina-field={tinaField(section) || undefined}>
           {blocks.length > 0 && (
             <div class={utility ? 'site-footer__utility-row' : 'site-footer__columns'}>

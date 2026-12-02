@@ -1,5 +1,6 @@
 import type { TinaCMS } from 'tinacms';
-import { canReplayPreviewEdit, replayPreviewEdit, watchPreviewHistory } from './preview-history';
+import { canReplayPreviewEdit, isPreviewSaving, replayPreviewEdit, watchPreviewHistory } from './preview-history';
+import { installPreviewSaveFeedback, previewSaveStyles } from './preview-save';
 import { attachPreviewInspector } from './preview-inspector';
 import { outlineItemLabel } from './section-outline';
 
@@ -135,7 +136,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
   initialized = true;
 
   const styles = document.createElement('style');
-  styles.textContent = viewportStyles;
+  styles.textContent = viewportStyles + previewSaveStyles;
   document.head.append(styles);
 
   const toolbar = document.createElement('div');
@@ -187,8 +188,10 @@ export function installPreviewToolbar(cms: TinaCMS) {
     history.append(button);
     return { value, button };
   });
+  const saveFeedback = installPreviewSaveFeedback(cms, toolbar);
   watchPreviewHistory(() => {
     for (const { value, button } of historyButtons) button.disabled = !canReplayPreviewEdit(value);
+    saveFeedback.update(isPreviewSaving());
   });
 
   function replayEdit(direction: typeof historyActions[number]['value']) {
@@ -342,7 +345,10 @@ export function installPreviewToolbar(cms: TinaCMS) {
     mountToolbar();
   });
   document.addEventListener('keydown', handleShortcut);
-  window.addEventListener('hashchange', () => closeLinkPreview?.());
+  window.addEventListener('hashchange', () => {
+    closeLinkPreview?.();
+    saveFeedback.reset();
+  });
   updateInspector();
   observer.observe(root, { childList: true, subtree: true });
   mountToolbar();

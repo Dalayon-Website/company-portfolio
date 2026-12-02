@@ -1,0 +1,82 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import type { PageSection } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+import { getSectionVideo, getVideoPlaybackUrl, videoCaptionPath } from '../lib/video-media';
+
+interface Props {
+  section: PageSection;
+}
+
+const { section } = Astro.props;
+const { video: settings, videoCaption } = section;
+const video = getSectionVideo(settings);
+const editorPreview = Boolean(tinaField(section));
+const poster = sectionImagePath(settings?.poster);
+const captions = videoCaptionPath(settings?.captions);
+const title = settings?.title?.trim() || copyText(section.heading) || 'Video';
+const autoplay = settings?.autoplay === true;
+const loop = settings?.loop === true;
+const ratio = ['landscape', 'square', 'portrait'].find((value) => value === settings?.aspectRatio)
+  ?? (video?.kind === 'file' ? undefined : 'landscape');
+const caption = copyText(videoCaption?.text);
+const href = videoCaption?.primaryHref?.trim();
+const label = videoCaption?.buttonLabel?.trim();
+const paths = label && href && isInternalSiteLink(href) ? (await getPublishedNavigation()).publishedPaths : undefined;
+const [link] = label && href ? getVisibleLinks([{ href, label }], paths) : [];
+const styles = {
+  '--video-width-desktop': percent(settings?.widthDesktop),
+  '--video-width-mobile': percent(settings?.widthMobile),
+  '--video-corner-radius': typeof settings?.cornerRadius === 'number' && settings.cornerRadius >= 0 && settings.cornerRadius <= 100
+    ? settings.cornerRadius + 'px' : undefined,
+};
+
+function percent(value?: number | null) {
+  return typeof value === 'number' && value >= 1 && value <= 100 ? value + '%' : undefined;
+}
+---
+
+{(video || editorPreview) && (
+  <figure class="video-section__figure">
+    <site-video-player class:list={['content-video', { 'section-placeholder-media': !video }]}
+      data-video-ratio={ratio} data-video-autoplay={autoplay ? '' : undefined} style={styles}
+      data-tina-field={tinaField(section, 'video') || undefined}>
+      {video?.kind === 'file' ? (
+        <video src={video.src} poster={poster} aria-label={title} controls playsinline preload="metadata" loop={loop}>
+          {captions && <track kind="captions" src={captions} srclang="en" label="English" />}
+        </video>
+      ) : video?.kind === 'embed' ? (
+        <>
+          <a href={settings?.url?.trim() || video.src} aria-label={'Play ' + title} class="video-section__poster" data-video-play>
+            {poster && <img src={poster} alt="" loading="lazy" />}
+            <span class="video-section__play-icon" aria-hidden="true"></span>
+          </a>
+          <template>
+            <iframe title={title} data-playback-url={getVideoPlaybackUrl(video, { loop, muted: false })}
+              data-autoplay-url={autoplay ? getVideoPlaybackUrl(video, { loop, muted: true }) : undefined}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          </template>
+        </>
+      ) : (
+        <div class="video-section__poster video-section__placeholder">
+          {poster && <img src={poster} alt="" loading="lazy" />}
+          <span class="video-section__play-icon" aria-hidden="true"></span>
+          <span class="video-section__empty-text">
+            {settings?.url?.trim() || settings?.file ? 'Choose a source that matches your video' : 'Add a video file or URL'}
+          </span>
+        </div>
+      )}
+    </site-video-player>
+    {(caption || link) && (
+      <figcaption class="video-section__caption" data-tina-field={tinaField(section, 'videoCaption') || undefined}>
+        {caption && <div class="rich-copy"><RichCopy value={videoCaption?.text} /></div>}
+        {link && <a href={link.href}>{link.label}</a>}
+      </figcaption>
+    )}
+  </figure>
+)}

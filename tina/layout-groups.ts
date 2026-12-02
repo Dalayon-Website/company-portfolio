@@ -116,7 +116,7 @@ export const headerCollection = {
               headerChoice('height', 'Height', { standard: 'Standard', compact: 'Compact' }, 'standard'),
               { type: 'boolean', name: 'sticky', label: 'Sticky header' },
               { type: 'boolean', name: 'rowDivider', label: 'Divider between rows' },
-              headerChoice('border', 'Bottom border', { line: 'Show', none: 'Hide' }, 'line'),
+              headerChoice('border', 'Bottom border', { none: 'Hide', line: 'Show' }, 'none'),
               ...headerLayout.fields,
             ] },
             { type: 'object', name: 'colors', label: 'Colors',
@@ -243,7 +243,7 @@ export const footerCollection = {
           ui: { defaultItem: { blocks: [{ _template: 'copyright' }, { _template: 'policies' }, { _template: 'social' }] } },
           fields: [
             { type: 'object', name: 'blocks', label: 'Utility blocks', list: true, templates: utilityFooterBlocks },
-            footerLayout([headerChoice('dividerStyle', 'Top divider', { line: 'Show', none: 'Hide' }, 'line')]),
+            footerLayout([headerChoice('dividerStyle', 'Top divider', { none: 'Hide', line: 'Show' }, 'none')]),
             ...footerAppearance,
           ],
         },

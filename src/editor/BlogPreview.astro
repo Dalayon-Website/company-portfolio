@@ -16,6 +16,6 @@ const { data } = await getPagePreview(scope);
 
 <PagePreview page={data.blog} chrome={data} scope={scope} includeSiteName>
   <TinaIsland name="blog" wrapper={islands.blog.wrapper} params={scope} primary>
-    <EditorArticle entry={data.blog} index={{ href: '/blog/', label: 'All posts' }} />
+    <EditorArticle entry={data.blog} kind="blog" />
   </TinaIsland>
 </PagePreview>

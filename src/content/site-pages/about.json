@@ -1,11 +1,20 @@
 {
   "title": "About",
-  "draft": true,
+  "draft": false,
   "showInNavigation": false,
   "sections": [
     {
-      "heading": "About DALAYON",
-      "body": "Add the approved company introduction here.",
+      "blocks": [
+        {
+          "heading": "About DALAYON\n",
+          "_template": "heading"
+        },
+        {
+          "text": "Add the approved company introduction here.\n",
+          "_template": "text"
+        }
+      ],
+      "heading": "About DALAYON\n",
       "_template": "text"
     }
   ]

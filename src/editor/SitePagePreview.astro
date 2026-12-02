@@ -17,6 +17,6 @@ const { data } = await getPagePreview(scope);
 
 <PagePreview page={data.sitePage} chrome={data} scope={scope} includeSiteName>
   <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={scope} primary>
-    <HomeSections data={data.sitePage} showTitle />
+    <HomeSections data={data.sitePage} showTitle preview />
   </TinaIsland>
 </PagePreview>

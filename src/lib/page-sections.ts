@@ -1,5 +1,6 @@
 import type { SectionLayout } from './section-layout';
 import type { SectionPhotoData } from './section-media';
+import type { SectionVideo } from './video-media';
 import { copyText, type RichCopy } from './rich-copy';
 
 export type SectionType = {
@@ -54,6 +55,28 @@ export type ContentCard = SectionPhotoData & {
   buttonStyle?: string | null;
 };
 
+export type MulticolumnCard = ContentCard & {
+  layout?: (SectionLayout & {
+    alignment?: string | null;
+    mobileAlignment?: string | null;
+    imageRatio?: string | null;
+    columnContentGap?: number | null;
+  }) | null;
+};
+
+export type MultirowCard = ContentCard & {
+  eyebrow?: RichCopy;
+  supportingText?: RichCopy;
+  imageRatio?: string | null;
+  layout?: (SectionLayout & {
+    imagePosition?: string | null;
+    mobileImagePosition?: string | null;
+    alignment?: string | null;
+    mobileAlignment?: string | null;
+    verticalPosition?: string | null;
+  }) | null;
+};
+
 export type MarqueeBlock = SectionType & SectionPhotoData & {
   text?: RichCopy;
   icon?: string | null;
@@ -71,25 +94,32 @@ export type PageSection = SectionType & SectionPhotoData & {
   marqueeBlocks?: ReadonlyArray<MarqueeBlock | null> | null;
   marqueeItems?: ReadonlyArray<(SectionPhotoData & { text?: RichCopy }) | null> | null;
   questions?: ReadonlyArray<{ question?: string | null; answer?: RichCopy; hidden?: boolean | null } | null> | null;
-  columns?: ReadonlyArray<ContentCard | null> | null;
-  rows?: ReadonlyArray<ContentCard | null> | null;
-  video?: {
-    url?: string | null;
-    poster?: string | null;
-    captions?: string | null;
-    title?: string | null;
-    loop?: boolean | null;
-  } | null;
+  columns?: ReadonlyArray<MulticolumnCard | null> | null;
+  rows?: ReadonlyArray<MultirowCard | null> | null;
+  video?: SectionVideo | null;
+  videoCaption?: { text?: RichCopy; buttonLabel?: string | null; primaryHref?: string | null } | null;
   imageRatio?: string | null;
   blocks?: ReadonlyArray<RichTextBlock | null> | null;
+  blogCategoryFilter?: string | null;
+  projectCategoryFilter?: string | null;
+  blogCard?: {
+    imageRatio?: string | null;
+    alignment?: string | null;
+    showImage?: boolean | null;
+    showDate?: boolean | null;
+    showAuthor?: boolean | null;
+    showSummary?: boolean | null;
+  } | null;
   heading?: RichCopy;
   body?: RichCopy;
   eyebrow?: RichCopy;
   supportingText?: RichCopy;
   layout?: (SectionLayout & {
     imagePosition?: string | null;
+    mobileImagePosition?: string | null;
     direction?: string | null;
     alignment?: string | null;
+    mobileAlignment?: string | null;
     minimumHeight?: string | null;
     horizontalPosition?: string | null;
     verticalPosition?: string | null;
@@ -100,12 +130,35 @@ export type PageSection = SectionType & SectionPhotoData & {
     mobileColumns?: string | null;
     projectLimit?: number | null;
     blogLayout?: string | null;
+    blogMobileCarousel?: boolean | null;
+    blogMobileCardSize?: string | null;
+    blogColumnGap?: number | null;
+    blogRowGap?: number | null;
+    blogCarouselIcon?: string | null;
+    blogCarouselIconShape?: string | null;
     rowOrder?: string | null;
+    rowMobileOrder?: string | null;
+    rowImageWidth?: string | null;
+    rowImageRatio?: string | null;
+    rowAlignment?: string | null;
+    mobileRowAlignment?: string | null;
+    rowVerticalAlignment?: string | null;
+    rowGap?: number | null;
+    rowMediaGap?: number | null;
+    showRowHeading?: boolean | null;
     marqueeDirection?: string | null;
     marqueeSpeed?: string | null;
     marqueeGap?: number | null;
     showMarqueeHeading?: boolean | null;
     openFirstQuestion?: boolean | null;
+    showQuestionBorders?: boolean | null;
+    showColumnHeading?: boolean | null;
+    columnAppearance?: string | null;
+    columnAlignment?: string | null;
+    mobileColumnAlignment?: string | null;
+    columnVerticalAlignment?: string | null;
+    columnGap?: number | null;
+    columnRowGap?: number | null;
   }) | null;
   buttonLabel?: string | null;
   primaryHref?: string | null;

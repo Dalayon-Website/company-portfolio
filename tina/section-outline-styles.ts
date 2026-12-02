@@ -119,7 +119,23 @@ export const outlineStyles = `
   text-align: start;
 }
 
-.dalayon-page-settings-toggle { inline-size: 100%; min-block-size: 42px; padding-inline: 12px; }
+.dalayon-page-settings-heading { display: flex; align-items: center; gap: 6px; padding-inline-end: 8px; }
+.dalayon-page-settings-toggle { flex: 1; min-block-size: 42px; padding-inline: 10px 4px; }
+.dalayon-page-settings-info {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--outline-line);
+  border-radius: 50%;
+  color: var(--outline-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.dalayon-page-settings-info:hover, .dalayon-page-settings-info[aria-expanded="true"] { background: var(--outline-hover); }
+.dalayon-page-settings-info:focus-visible { outline: 2px solid var(--outline-accent); outline-offset: 2px; }
+.dalayon-page-settings-help { margin: 0; padding: 4px 12px 12px; color: var(--outline-muted); white-space: normal; }
 .dalayon-outline-heading .dalayon-outline-toggle { flex: 1; flex-wrap: wrap; }
 .dalayon-outline small { color: var(--outline-muted); font-size: .75rem; }
 .dalayon-outline-chevron { flex: none; transition: transform var(--outline-ease); }

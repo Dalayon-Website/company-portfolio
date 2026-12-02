@@ -1,0 +1,87 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import RichCopy from './RichCopy.astro';
+import SectionPhoto from './SectionPhoto.astro';
+import type { PageSection } from '../lib/page-sections';
+import { copyText } from '../lib/rich-copy';
+import { getSectionStyles } from '../lib/section-layout';
+import { sectionImagePath } from '../lib/section-media';
+import { isInternalSiteLink } from '../lib/site-links';
+import { getPublishedNavigation, getVisibleLinks } from '../lib/site-navigation';
+
+interface Props {
+  section: PageSection;
+}
+
+const { section } = Astro.props;
+const { columns, layout } = section;
+const editorPreview = Boolean(tinaField(section));
+const desktopColumns = ['1', '2', '3', '4'].find((value) => value === layout?.desktopColumns) ?? '3';
+const mobileColumns = layout?.mobileColumns === '2' ? '2' : '1';
+const desktopAlignment = alignment(layout?.columnAlignment) ?? 'center';
+const listStyles = {
+  '--additional-columns-desktop': desktopColumns,
+  '--additional-columns-mobile': mobileColumns,
+  '--multicolumn-gap': pixels(layout?.columnGap),
+  '--multicolumn-row-gap': pixels(layout?.columnRowGap),
+  '--multicolumn-alignment-desktop': desktopAlignment,
+  '--multicolumn-alignment-mobile': alignment(layout?.mobileColumnAlignment) ?? desktopAlignment,
+};
+const candidates = (columns ?? []).flatMap((card, index) => card && !card.hidden ? [{ card, index }] : []);
+const paths = candidates.some(({ card }) => card.buttonLabel?.trim() && isInternalSiteLink(card.primaryHref?.trim() ?? ''))
+  ? (await getPublishedNavigation()).publishedPaths : undefined;
+const entries = candidates.flatMap(({ card, index }) => {
+  const [link] = getVisibleLinks([{ href: card.primaryHref?.trim(), label: card.buttonLabel }], paths);
+  const hasContent = Boolean(copyText(card.heading) || copyText(card.body) || sectionImagePath(card.image) || sectionImagePath(card.mobileImage) || link);
+  return hasContent || editorPreview ? [{ card, index, link, hasContent }] : [];
+});
+const displayColumns = editorPreview && !columns?.some(Boolean)
+  ? Array.from({ length: Math.max(Number(desktopColumns), Number(mobileColumns)) }, () => null) : entries;
+
+function alignment(value?: string | null) {
+  if (value === 'left') return 'start';
+  if (value === 'right') return 'end';
+  return value === 'center' ? 'center' : undefined;
+}
+
+function pixels(value?: number | null) {
+  return typeof value === 'number' && value >= 0 && value <= 100 ? value + 'px' : undefined;
+}
+---
+
+{displayColumns.length > 0 && (
+  <ul class="multicolumn-list" role="list" data-column-style={layout?.columnAppearance}
+    data-column-position={layout?.columnVerticalAlignment} style={listStyles}>
+    {displayColumns.map((entry) => {
+      const card = entry?.card;
+      const columnLayout = card?.layout;
+      const desktop = alignment(columnLayout?.alignment);
+      const styles = {
+        ...getSectionStyles(columnLayout),
+        '--column-alignment-desktop': desktop,
+        '--column-alignment-mobile': alignment(columnLayout?.mobileAlignment) ?? desktop,
+        '--column-content-gap': pixels(columnLayout?.columnContentGap),
+      };
+      return (
+        <li class:list={['multicolumn-card', { 'section-placeholder-card': !entry?.hasContent }]}
+          data-image-ratio={columnLayout?.imageRatio} style={styles}
+          data-tina-field={entry ? tinaField(section, 'columns', entry.index) || undefined : undefined}>
+          {card && entry?.hasContent ? (
+            <>
+              <SectionPhoto photo={card} loading="lazy" />
+              {copyText(card.heading) && <h3><RichCopy value={card.heading} inline /></h3>}
+              {copyText(card.body) && <div class="rich-copy multicolumn-card__text"><RichCopy value={card.body} /></div>}
+              {entry.link && <a class:list={['button', { 'button-secondary': card.buttonStyle === 'secondary' }]}
+                href={entry.link.href}>{entry.link.label}</a>}
+            </>
+          ) : (
+            <>
+              <h3>Column heading</h3>
+              <p class="multicolumn-card__text">Add a description</p>
+            </>
+          )}
+        </li>
+      );
+    })}
+  </ul>
+)}

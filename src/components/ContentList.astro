@@ -1,9 +1,10 @@
 ---
 import RichCopy from './RichCopy.astro';
+import { articleCategoryLabel } from '../lib/article-categories';
 import type { RichCopy as CopyValue } from '../lib/rich-copy';
 
 interface Props {
-  entries: { href: string; title: string; summary: CopyValue }[];
+  entries: { href: string; title: string; summary: CopyValue; category?: string | null }[];
   emptyMessage: string;
   heading?: 'h2' | 'h3';
   layout?: 'grid' | 'list';
@@ -20,11 +21,15 @@ const styles = layout === 'grid' ? {
 
 {entries.length ? (
   <ul class="content-list" data-layout={layout} style={styles}>
-    {entries.map(({ href, title, summary }) => (
-      <li>
-        <Heading><a href={href}>{title}</a></Heading>
-        <p><RichCopy value={summary} inline /></p>
-      </li>
-    ))}
+    {entries.map(({ href, title, summary, category }) => {
+      const label = articleCategoryLabel(category, 'project');
+      return (
+        <li>
+          {label && <p class="section-eyebrow">{label}</p>}
+          <Heading><a href={href}>{title}</a></Heading>
+          <p><RichCopy value={summary} inline /></p>
+        </li>
+      );
+    })}
   </ul>
 ) : <p>{emptyMessage}</p>}

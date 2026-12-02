@@ -4,6 +4,7 @@ import tina from '@tinacms/astro/integration';
 import { tinaAdminDevRedirect } from '@tinacms/astro/vite';
 import { defineConfig } from 'astro/config';
 import sirv from 'sirv';
+import { editorContentUpdates } from './src/editor/content-updates.mjs';
 
 export default defineConfig({
   adapter: node({ mode: 'standalone' }),
@@ -28,8 +29,13 @@ export default defineConfig({
     },
   ],
   vite: {
+    server: {
+      // Tina writes content files in place. Wait for the write to finish before Astro reads them.
+      watch: { awaitWriteFinish: { stabilityThreshold: 160, pollInterval: 25 } },
+    },
     plugins: [
       tinaAdminDevRedirect(),
+      editorContentUpdates(),
       {
         name: 'dalayon-editor-assets',
         configureServer(server) {

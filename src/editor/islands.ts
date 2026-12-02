@@ -27,7 +27,7 @@ export const islands = {
     fetch: getScopedPage,
     component: HomeSections,
     wrapper: { tag: 'main' },
-    propsFromData: (result) => ({ data: pageData(result).page }),
+    propsFromData: (result) => ({ data: pageData(result).page, preview: true }),
   },
   'header-group': {
     fetch: getScopedPage,
@@ -59,7 +59,7 @@ export const islands = {
     fetch: getScopedPage,
     component: HomeSections,
     wrapper: { tag: 'main' },
-    propsFromData: (result) => ({ data: pageData(result).sitePage, showTitle: true }),
+    propsFromData: (result) => ({ data: pageData(result).sitePage, showTitle: true, preview: true }),
   },
   project: {
     fetch: getScopedPage,
@@ -67,7 +67,7 @@ export const islands = {
     wrapper: { tag: 'main' },
     propsFromData: (result) => ({
       entry: pageData(result).project,
-      index: { href: '/work/', label: 'All work' },
+      kind: 'project' as const,
     }),
   },
   blog: {
@@ -76,7 +76,7 @@ export const islands = {
     wrapper: { tag: 'main' },
     propsFromData: (result) => ({
       entry: pageData(result).blog,
-      index: { href: '/blog/', label: 'All posts' },
+      kind: 'blog' as const,
     }),
   },
 } satisfies IslandRegistry;

@@ -1,9 +1,22 @@
 ---
 title: Example blog post
-summary: A draft for trying the blog editor.
-draft: true
+draft: false
+hideTitle: false
+summary: |
+  A draft for trying the blog editor.
 sections:
-  - _template: story
+  - layout:
+      sectionWidth: default
+    _template: story
+  - heading: |
+      Multicolumn
+    body: ''
+    eyebrow: ''
+    supportingText: ''
+    layout:
+      desktopColumns: '3'
+      mobileColumns: '1'
+    _template: multicolumn
 ---
 
 Replace this draft with your post before publishing.

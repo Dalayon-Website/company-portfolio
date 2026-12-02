@@ -22,7 +22,7 @@ export const globalSeoField: TinaField = {
   type: 'object', name: 'seo', label: 'SEO', fields: seoFields(true),
 };
 
-export const pageSeoField: TinaField = {
+export const pageSeoField = {
   type: 'object', name: 'seo', label: 'SEO', fields: [
     {
       type: 'string',
@@ -32,4 +32,4 @@ export const pageSeoField: TinaField = {
     },
     ...seoFields(false),
   ],
-};
+} satisfies TinaField;

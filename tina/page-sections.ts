@@ -3,8 +3,9 @@ import { getHeroImagePosition, isFeaturedProjectLimit } from '../src/lib/page-se
 import { copyText } from '../src/lib/rich-copy';
 import { sectionLayoutControls, sectionPaddingControls, sectionPaddingNames, sectionPaddingPresets, sectionTypographyNames } from '../src/lib/section-layout';
 import { isExternalSiteLink, isInternalSiteLink } from '../src/lib/site-links';
-import { getVideoSource, videoCaptionPath } from '../src/lib/video-media';
+import { getVideoSource, videoAspectRatios, videoCaptionPath } from '../src/lib/video-media';
 import { marqueeDefaultWidth, marqueeIcons } from '../src/lib/marquee';
+import { articleCategoryField } from './article-category';
 import { LinkDestination } from './link-destination';
 import { copyDefault, richCopyField } from './rich-copy';
 import { colorField, paletteOptions } from './site-settings';
@@ -36,22 +37,24 @@ const buttonStyleField: TinaField = {
   ui: { format: (value) => value || 'primary' },
 };
 
-export function layoutField(include: (name: string) => boolean, paddingDefault: 'default' | 'none' = 'default') {
+export function layoutField(include: (name: string) => boolean, paddingDefault: 'default' | 'none' = 'default', article = false) {
+  const controls = Object.entries(sectionLayoutControls).filter(([name, control]) => 'articleOnly' in control ? article : include(name));
   return {
     type: 'object',
     name: 'layout',
     label: 'Layout',
     fields: [
-      ...Object.entries(sectionLayoutControls).filter(([name]) => include(name)).flatMap(([name, control]): TinaField[] => {
+      ...controls.flatMap(([name, control]): TinaField[] => {
         const choices = control.choices.map(([value, label]) => ({ value, label }));
         const desktop: TinaField = {
           type: 'string',
           name,
-          label: name === 'sectionWidth' ? 'Width' : control.label,
+          label: name === 'sectionWidth' && !article ? 'Width' : 'desktopLabel' in control ? control.desktopLabel : control.label,
           options: [
             {
               value: 'default',
-              label: name === 'sectionWidth' ? 'Page' : ['headingSize', 'textSize'].includes(name) ? 'Use global default' : 'Default',
+              label: 'defaultLabel' in control ? control.defaultLabel : name === 'sectionWidth' ? 'Page'
+                : ['headingSize', 'textSize'].includes(name) ? 'Use global default' : 'Default',
             },
             ...choices,
           ],
@@ -597,6 +600,9 @@ const appearance: TinaField = {
 };
 
 const responsiveColumns = featuredWorkLayoutFields.filter(({ name }) => name === 'desktopColumns' || name === 'mobileColumns');
+const columnAlignments = { left: 'Left', center: 'Center', right: 'Right' };
+const projectCategoryFilter = articleCategoryField('project', true);
+const clearableVideoMedia = { component: 'image', clearable: true };
 
 function extraSection(name: string, label: string, fields: TinaField[], controls: TinaField[] = [], options: {
   initial?: Record<string, unknown>; buttons?: boolean; heading?: string; itemGap?: boolean;
@@ -613,7 +619,7 @@ function extraSection(name: string, label: string, fields: TinaField[], controls
   };
 }
 
-function marqueeNumber(name: string, label: string, min: number, max: number, description?: string): TinaField {
+function numberInRange(name: string, label: string, min: number, max: number, description?: string): TinaField {
   return {
     type: 'number', name, label, description,
     ui: {
@@ -623,6 +629,40 @@ function marqueeNumber(name: string, label: string, min: number, max: number, de
     },
   };
 }
+
+const columnLayout = layoutField((name) => sectionTypographyNames.includes(name));
+const columnFields: TinaField[] = [...cardFields, {
+  ...columnLayout,
+  fields: [
+    displayChoice('alignment', 'Desktop content alignment', { default: 'Use section setting', ...columnAlignments }, 'default'),
+    displayChoice('mobileAlignment', 'Mobile content alignment', { default: 'Use desktop or section setting', ...columnAlignments }, 'default'),
+    displayChoice('imageRatio', 'Image ratio', { adapt: 'Adapt to image', square: 'Square', landscape: 'Landscape', portrait: 'Portrait' }, 'adapt'),
+    numberInRange('columnContentGap', 'Content gap (px)', 0, 100),
+    ...columnLayout.fields,
+  ],
+}];
+
+const rowMobileOrders = { imageFirst: 'Image first', textFirst: 'Text first' };
+const rowImageWidths = { third: 'One third', half: 'Half', threeQuarters: 'Three quarters', full: 'Full width (stacked)' };
+const rowImageRatios = { adapt: 'Adapt to image', square: 'Square', landscape: 'Landscape', portrait: 'Portrait' };
+const rowPositions = { top: 'Top', center: 'Center', bottom: 'Bottom' };
+const rowLayout = layoutField((name) => sectionTypographyNames.includes(name) || name === 'contentGap');
+const rowFields: TinaField[] = [
+  ...cardFields, eyebrowField, supportingTextField,
+  displayChoice('imageRatio', 'Image ratio', { default: 'Use section setting', ...rowImageRatios }, 'default'),
+  {
+    ...rowLayout,
+    fields: [
+      displayChoice('imagePosition', 'Desktop image placement', { default: 'Use section setting', left: 'Left', right: 'Right' }, 'default'),
+      displayChoice('mobileImagePosition', 'Mobile order', { default: 'Use section setting', ...rowMobileOrders }, 'default'),
+      displayChoice('mediaWidth', 'Image width', { default: 'Use section setting', ...rowImageWidths }, 'default'),
+      displayChoice('alignment', 'Desktop text alignment', { default: 'Use section setting', ...columnAlignments }, 'default'),
+      displayChoice('mobileAlignment', 'Mobile text alignment', { default: 'Use section setting', ...columnAlignments }, 'default'),
+      displayChoice('verticalPosition', 'Vertical content position', { default: 'Use section setting', ...rowPositions }, 'default'),
+      ...rowLayout.fields,
+    ],
+  },
+];
 
 const marqueeImage: TinaField[] = [
   { type: 'image', name: 'image', label: 'Custom image' },
@@ -646,7 +686,7 @@ const additionalSections: Template[] = [
               ...Object.fromEntries(Object.entries(marqueeIcons).map(([key, icon]) => [key, icon.label])),
             }, 'sparkle'),
             ...marqueeImage,
-            marqueeNumber('size', 'Size (px)', 12, 200),
+            numberInRange('size', 'Size (px)', 12, 200),
             colorField('color', 'Icon color'),
             buttonDestination('primaryHref', 'Link', 'Optional. Choose a published page or enter a site path or HTTPS address.'),
             hiddenField,
@@ -657,16 +697,16 @@ const additionalSections: Template[] = [
           fields: [
             { ...marqueeImage[0], description: 'Leave blank to use the logo or site name from Global Settings.' },
             marqueeImage[1],
-            marqueeNumber('size', 'Desktop height (px)', 16, 160),
-            marqueeNumber('mobileSize', 'Mobile height (px)', 16, 160, 'Leave blank to use the desktop height.'),
+            numberInRange('size', 'Desktop height (px)', 16, 160),
+            numberInRange('mobileSize', 'Mobile height (px)', 16, 160, 'Leave blank to use the desktop height.'),
             hiddenField,
           ],
         },
         {
           name: 'divider', label: 'Divider', ui: { defaultItem: { length: 32, thickness: 1 } },
           fields: [
-            marqueeNumber('length', 'Length (px)', 8, 160),
-            marqueeNumber('thickness', 'Thickness (px)', 0.5, 5),
+            numberInRange('length', 'Length (px)', 8, 160),
+            numberInRange('thickness', 'Thickness (px)', 0.5, 5),
             { type: 'boolean', name: 'rounded', label: 'Round ends' },
             colorField('color', 'Divider color'),
             hiddenField,
@@ -686,7 +726,7 @@ const additionalSections: Template[] = [
     }, marqueeDefaultWidth),
     displayChoice('marqueeDirection', 'Motion direction', { left: 'Scroll left', right: 'Scroll right' }, 'left'),
     displayChoice('marqueeSpeed', 'Speed', { slow: 'Slow', standard: 'Standard', fast: 'Fast' }, 'standard'),
-    marqueeNumber('marqueeGap', 'Gap between blocks (px)', 0, 100, 'Leave blank to use the default spacing.'),
+    numberInRange('marqueeGap', 'Gap between blocks (px)', 0, 100, 'Leave blank to use the default spacing.'),
     { type: 'boolean', name: 'showMarqueeHeading', label: 'Show section heading' },
   ], {
     itemGap: true,
@@ -699,11 +739,29 @@ const additionalSections: Template[] = [
     { type: 'string', name: 'buttonLabel', label: 'Label', description: 'Leave blank to use Subscribe.' },
     buttonStyleField,
   ], [], { buttons: true, heading: 'Subscribe to our newsletter' }),
-  extraSection('posts', 'Blog posts', [], [
-    displayChoice('blogLayout', 'Cards layout', { grid: 'Grid', carousel: 'Carousel', editorial: 'Editorial' }, 'grid'),
-    ...responsiveColumns,
+  extraSection('posts', 'Blog posts', [
+    articleCategoryField('blog', true),
     {
-      type: 'number', name: 'projectLimit', label: 'Posts to show', description: 'Leave blank to show all published posts.',
+      type: 'object', name: 'blogCard', label: 'Post cards', fields: [
+        displayChoice('imageRatio', 'Image ratio', { square: 'Square', adapt: 'Adapt to image', landscape: 'Landscape', portrait: 'Portrait' }, 'square'),
+        displayChoice('alignment', 'Text alignment', { left: 'Left', center: 'Center', right: 'Right' }, 'left'),
+        { type: 'boolean', name: 'showImage', label: 'Show cover image', ui: { format: (value) => value !== false } },
+        { type: 'boolean', name: 'showDate', label: 'Show post date', ui: { format: (value) => value !== false } },
+        { type: 'boolean', name: 'showAuthor', label: 'Show author', ui: { format: (value) => value !== false } },
+        { type: 'boolean', name: 'showSummary', label: 'Show summary', ui: { format: (value) => value !== false } },
+      ],
+    },
+  ], [
+    displayChoice('blogLayout', 'Cards layout', { grid: 'Grid', carousel: 'Carousel', editorial: 'Editorial' }, 'grid'),
+    { type: 'boolean', name: 'blogMobileCarousel', label: 'Carousel on mobile', description: 'Use a swipeable carousel on mobile with Grid or Editorial.' },
+    ...responsiveColumns.map((field) => ({ ...field, description: field.name === 'mobileColumns' ? 'Applies to the mobile grid.' : 'Applies to Grid and Carousel.' })),
+    displayChoice('blogMobileCardSize', 'Mobile carousel card size', { wide: 'Wide', compact: 'Compact' }, 'wide'),
+    numberInRange('blogColumnGap', 'Horizontal card gap (px)', 0, 100),
+    numberInRange('blogRowGap', 'Vertical card gap (px)', 0, 100),
+    displayChoice('blogCarouselIcon', 'Carousel navigation', { arrows: 'Arrows', chevrons: 'Chevrons', none: 'None' }, 'arrows'),
+    displayChoice('blogCarouselIconShape', 'Carousel icon background', { none: 'None', circle: 'Circle', square: 'Square' }, 'none'),
+    {
+      type: 'number', name: 'projectLimit', label: 'Posts to show', description: 'Leave blank to show every published post that matches the category filter.',
       ui: { validate: (value: unknown) => value == null || value === '' || isFeaturedProjectLimit(value) ? undefined : 'Enter a positive whole number.' },
     },
   ], { heading: 'Latest posts', initial: { layout: { blogLayout: 'grid', projectLimit: 3 } } }),
@@ -711,38 +769,78 @@ const additionalSections: Template[] = [
     {
       type: 'object', name: 'video', label: 'Video',
       fields: [
+        displayChoice('source', 'Video source', { auto: 'Detect from URL', file: 'Video file', embed: 'YouTube or Vimeo' }, 'auto'),
+        { type: 'image', name: 'file', label: 'Video file', accept: ['mp4', 'webm'], ui: clearableVideoMedia,
+          description: 'Choose or upload an MP4 or WebM file.' },
         {
           type: 'string', name: 'url', label: 'Video URL',
-          description: 'Use a YouTube or Vimeo link, an HTTPS video file, or a local path such as /uploads/video.mp4.',
+          description: 'Use a YouTube or Vimeo link, an HTTPS video file, or a local path such as /uploads/video.mp4. A selected file takes priority in Video file mode.',
           ui: { validate: (value: unknown) => typeof value === 'string' && value.trim() && !getVideoSource(value) ? 'Enter a supported video URL.' : undefined },
         },
         { type: 'string', name: 'title', label: 'Video title', description: 'Describe the video for screen readers.' },
-        { type: 'image', name: 'poster', label: 'Cover image', description: 'Shown before a video file plays.' },
+        { type: 'image', name: 'poster', label: 'Cover image', accept: 'image', ui: clearableVideoMedia, description: 'Shown before playback.' },
         {
           type: 'string', name: 'captions', label: 'Captions file',
           description: 'Optional /uploads/ path to an English .vtt file for uploaded video.',
           ui: { validate: (value: unknown) => typeof value === 'string' && value.trim() && !videoCaptionPath(value) ? 'Enter a local .vtt path under /uploads/.' : undefined },
         },
-        { type: 'boolean', name: 'loop', label: 'Loop video file' },
+        { type: 'boolean', name: 'autoplay', label: 'Autoplay', description: 'Starts muted. Visitors who prefer reduced motion can start playback manually.' },
+        { type: 'boolean', name: 'loop', label: 'Loop video' },
+        displayChoice('aspectRatio', 'Aspect ratio', videoAspectRatios, 'auto'),
+        numberInRange('widthDesktop', 'Desktop video width (%)', 1, 100, 'Leave blank to fill the section.'),
+        numberInRange('widthMobile', 'Mobile video width (%)', 1, 100, 'Leave blank to fill the section.'),
+        numberInRange('cornerRadius', 'Corner radius (px)', 0, 100),
       ],
     },
-  ]),
+    {
+      type: 'object', name: 'videoCaption', label: 'Caption',
+      fields: [richCopyField('text', 'Caption text'), { type: 'string', name: 'buttonLabel', label: 'Link label' },
+        buttonDestination('primaryHref', 'Link', 'Choose a published page or enter a site path or HTTPS address.')],
+    },
+  ], [], { initial: { video: { source: 'file', aspectRatio: 'landscape', loop: true },
+    layout: { contentGap: 'regular', topSpacing: 'custom', topSpacingPixels: 32, bottomSpacing: 'custom', bottomSpacingPixels: 32 } } }),
   extraSection('faq', 'FAQ', [
     {
       type: 'object', name: 'questions', label: 'Questions', list: true,
       fields: [{ type: 'string', name: 'question', label: 'Question' }, richCopyField('answer', 'Answer'), hiddenField],
     },
-  ], [{ type: 'boolean', name: 'openFirstQuestion', label: 'Open first question by default' }], { heading: 'Frequently asked questions' }),
-  extraSection('multicolumn', 'Multicolumn', [
-    { type: 'object', name: 'columns', label: 'Columns', list: true, fields: cardFields },
-  ], responsiveColumns, { buttons: true, initial: { layout: { desktopColumns: '3', mobileColumns: '1' } } }),
-  extraSection('multirow', 'Multirow', [
-    { type: 'object', name: 'rows', label: 'Rows', list: true, fields: cardFields },
   ], [
-    displayChoice('rowOrder', 'Image placement', {
-      alternate: 'Alternate sides', imageFirst: 'Image first on every row', textFirst: 'Text first on every row',
+    { type: 'boolean', name: 'openFirstQuestion', label: 'Open first question by default' },
+    { type: 'boolean', name: 'showQuestionBorders', label: 'Show question borders' },
+  ], { heading: 'Frequently asked questions' }),
+  extraSection('multicolumn', 'Multicolumn', [
+    { type: 'object', name: 'columns', label: 'Columns', list: true, fields: columnFields },
+  ], [
+    ...responsiveColumns,
+    { type: 'boolean', name: 'showColumnHeading', label: 'Show section heading', ui: { format: (value) => value !== false } },
+    displayChoice('columnAlignment', 'Desktop column content alignment', { default: 'Default (center)', ...columnAlignments }, 'default'),
+    displayChoice('mobileColumnAlignment', 'Mobile column content alignment', { default: 'Same as desktop', ...columnAlignments }, 'default'),
+    displayChoice('columnVerticalAlignment', 'Vertical column alignment', { top: 'Top', center: 'Center', bottom: 'Bottom', stretch: 'Stretch' }, 'top'),
+    numberInRange('columnGap', 'Horizontal gap (px)', 0, 100),
+    numberInRange('columnRowGap', 'Vertical gap (px)', 0, 100),
+    displayChoice('columnAppearance', 'Column style', { plain: 'Plain', bordered: 'Bordered' }, 'plain'),
+  ], { buttons: true, initial: { columns: [{}, {}, {}], layout: { desktopColumns: '3', mobileColumns: '1', showColumnHeading: false,
+    topSpacing: 'custom', topSpacingPixels: 48, bottomSpacing: 'custom', bottomSpacingPixels: 48 } } }),
+  extraSection('multirow', 'Multirow', [
+    { type: 'object', name: 'rows', label: 'Rows', list: true, fields: rowFields },
+  ], [
+    { type: 'boolean', name: 'showRowHeading', label: 'Show section heading', ui: { format: (value) => value !== false } },
+    displayChoice('rowOrder', 'Desktop image placement', {
+      alternate: 'Alternate, starting with image left', alternateRight: 'Alternate, starting with image right',
+      imageFirst: 'Image left on every row', textFirst: 'Image right on every row',
     }, 'alternate'),
-  ], { buttons: true }),
+    displayChoice('rowMobileOrder', 'Mobile order', { default: 'Follow desktop placement', ...rowMobileOrders }, 'default'),
+    displayChoice('rowImageWidth', 'Image width', rowImageWidths, 'half'),
+    displayChoice('rowImageRatio', 'Image ratio', rowImageRatios, 'adapt'),
+    displayChoice('rowAlignment', 'Desktop text alignment', columnAlignments, 'left'),
+    displayChoice('mobileRowAlignment', 'Mobile text alignment', { default: 'Same as desktop', ...columnAlignments }, 'default'),
+    displayChoice('rowVerticalAlignment', 'Vertical content position', rowPositions, 'center'),
+    numberInRange('rowGap', 'Gap between rows (px)', 0, 100),
+    numberInRange('rowMediaGap', 'Image and text gap (px)', 0, 100),
+  ], { buttons: true, itemGap: true, initial: { rows: [{}, {}], layout: {
+    showRowHeading: false, rowOrder: 'alternate', rowMobileOrder: 'imageFirst', rowImageRatio: 'square',
+    rowGap: 32, rowMediaGap: 32, topSpacing: 'custom', topSpacingPixels: 40, bottomSpacing: 'custom', bottomSpacingPixels: 40,
+  } } }),
 ];
 
 export const sectionsField = {
@@ -819,6 +917,7 @@ export const sectionsField = {
     return {
       ...template,
       fields: [
+        ...(template.name === 'work' ? [projectCategoryFilter] : []),
         ...template.fields,
         eyebrowField,
         supportingTextField,
@@ -835,6 +934,7 @@ function listingSection(name: string, label: string, heading: string): Template 
     label,
     ui: { defaultItem: { heading: copyDefault(heading) } },
     fields: [
+      projectCategoryFilter,
       sectionHeading,
       richCopyField('body', 'Text'),
       layoutField((name) => name !== 'mediaWidth' && name !== 'buttonTextSize'),
@@ -858,7 +958,8 @@ export function storySectionsField(label: string): TinaField {
       {
         name: 'story',
         label,
-        fields: [layoutField((name) => ['sectionWidth', 'headingSize', 'textSize', 'topSpacing', 'bottomSpacing'].includes(name)), hiddenField],
+        fields: [layoutField((name) => ['sectionWidth', 'headingSize', 'textSize', 'topSpacing', 'bottomSpacing'].includes(name),
+          'default', true), hiddenField],
       },
       ...sectionsField.templates,
     ],

@@ -2,7 +2,10 @@
 import { tinaField } from '@tinacms/astro/tina-field';
 import RichCopy from './RichCopy.astro';
 import type { RichCopy as CopyValue } from '../lib/rich-copy';
+import { articleCategoryLabel, visibleArticleCategory } from '../lib/article-categories';
+import type { ArticleCollection } from '../lib/editor-pages';
 import { sectionImagePath } from '../lib/section-media';
+import { siteSettings } from '../lib/site-settings';
 
 interface Props {
   entry: {
@@ -11,23 +14,28 @@ interface Props {
     summary: CopyValue;
     cover?: string | null;
     coverAlt?: string | null;
-    draft?: boolean | null;
+    author?: string | null;
     date?: Date | string | null;
+    category?: string | null;
     body?: unknown;
   };
-  index: { href: string; label: string };
+  collection: ArticleCollection;
+  index?: { href: string; label: string };
 }
 
-const { entry, index } = Astro.props;
+const { entry, collection, index } = Astro.props;
 const cover = sectionImagePath(entry.cover);
+const category = articleCategoryLabel(visibleArticleCategory(entry.category, siteSettings.removedArticleCategories?.[collection]), collection);
+const author = collection === 'project' ? entry.author?.trim() : undefined;
 const date = entry.date ? new Date(entry.date) : undefined;
 const postDate = date && !Number.isNaN(date.getTime()) ? date : undefined;
 ---
 
 <article class="article-story">
-  <a href={index.href}>{index.label}</a>
+  {index && <a href={index.href}>{index.label}</a>}
   <h1 class:list={[{ 'visually-hidden': entry.hideTitle }]} data-tina-field={tinaField(entry, 'title') || undefined}>{entry.title}</h1>
-  {entry.draft && <p class="draft-label">Draft</p>}
+  {category && <p class="section-eyebrow" data-tina-field={tinaField(entry, 'category') || undefined}>{category}</p>}
+  {author && <p data-tina-field={tinaField(entry, 'author') || undefined}>By {author}</p>}
   {postDate && <time datetime={postDate.toISOString()} data-tina-field={tinaField(entry, 'date') || undefined}>
     {new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(postDate)}
   </time>}

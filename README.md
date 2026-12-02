@@ -56,15 +56,15 @@ Press **Ctrl+Z** to undo and **Ctrl+Y** to redo builder edits from the preview o
 
 The **Preview inspector** is on by default. Click an outlined section or block to open its settings. Use the pointer icon beside **Desktop / Mobile** or press **Ctrl+Shift+I** to turn the inspector off and try links and controls in the preview.
 
-The main menu groups Homepage under **Main page**, Pages, Case studies, and Blogs under **Pages**, and Header, Footer, and Global Settings under **Global**. The **Site** menu holds the Media Manager.
+The main menu groups Homepage under **Main page**, Pages, Case studies, and Blogs under **Pages**, and Header, Footer, and Global Settings under **Global**. The **Site** menu holds the Media Manager. Use **Search** in the Pages, Case studies, or Blogs collection to find documents.
 
 ## Edit a page template
 
 Copy fields in Tina have a rich-text toolbar. Use bold and italic in headings, and add subheadings, links, or lists in longer text. Captions and announcements also support inline links.
 
-Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes. Manage collections from Tina’s main menu.
+Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes and keeps the live preview open. A blue line shows save progress, then **Changes saved** confirms success. Manage collections from Tina’s main menu.
 
-Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
+Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. The info button beside **Page settings** explains what belongs there. Use the eye button in the outline to show or hide a section or block in the preview, then save its group.
 
 Open **Pages → Work** to edit the `/work/` index. Its **Project listing** section displays published case studies. Each case study has a **Case study story** section that displays its title, summary, cover, and **Story content**.
 
@@ -104,11 +104,11 @@ In **Template → Add section**, choose **Marquee**, **Email signup**, **Blog po
 
 - **Marquee** repeats Text, Icon, Logo, and Divider blocks. Layout sets the direction, speed, block spacing, width, and optional heading. Marquee uses edge-to-edge **Full width** by default. Add a custom logo or use the logo from Global Settings. Visitors who prefer reduced motion see a static strip.
 - **Email signup** records email addresses under **Netlify → Forms → newsletter** for the homepage, or a page-specific form on other routes. To send newsletters, export the entries or connect an email provider separately.
-- **Blog posts** shows published posts newest first. Choose Grid, Carousel, or Editorial and optionally limit how many posts appear.
-- **Video** accepts a YouTube or Vimeo link, a direct HTTPS video file, or a video file under `public/uploads/`. For video files, set an optional poster, looping, and an English WebVTT captions file.
-- **FAQ** uses expandable questions with rich-text answers. Layout can open the first question by default.
-- **Multicolumn** displays cards with optional images and buttons. Choose separate desktop and mobile column counts.
-- **Multirow** uses repeated Image with text rows with alternating or fixed placement.
+- **Blog posts** shows published posts newest first. Tina includes drafts in the preview and marks them **Draft**. Choose Grid, Carousel, or Editorial, set a post limit and card spacing, and optionally use a carousel on mobile. **Post cards** sets the image shape, alignment, and whether to show the cover, date, author, or summary.
+- **Video** can use an MP4 or WebM from Tina’s media library, a direct file URL, or a YouTube or Vimeo link. Set a cover image, aspect ratio, desktop and mobile widths, and optional looping or muted autoplay. Local videos can use an English WebVTT file. Add optional caption text and a link in **Caption**.
+- **FAQ** uses rows with right-aligned carets and smoothly expanding rich-text answers. Use **Layout → Show question borders** to add row dividers. Layout can also open the first question by default.
+- **Multicolumn** starts with three plain, centered columns that stack on mobile. Set column counts, alignment, spacing, or borders in **Layout**. Open a column in the outline to edit its image, text, button, alignment, image ratio, spacing, or desktop and mobile typography.
+- **Multirow** uses repeatable Image with text rows. Set their desktop placement, mobile order, image size, alignment, and spacing under Layout. Each row can override the shared image and text settings.
 
 ## Edit Global Settings, the header, and the footer
 
@@ -130,21 +130,27 @@ The header lists your links first, followed by published pages opted into **Show
 
 Open **Pages** in the editor menu and choose **Add File**. Enter a title and check the suggested filename, which sets the URL. For example, `about` opens at `/about/`. Use **+** to add sections and **Save** to create the page.
 
-Open the saved page from **Pages** to edit it with a live preview. **Draft** starts on and keeps the page out of production builds. After approval, turn it off and enable **Show in main navigation** if the page should appear in the site header.
+Open the saved page from **Pages** to edit it with a live preview. **Content visibility** starts as **Draft**. Choose **Published** after approval. Enable **Show in main navigation** to add the published page to the site header.
 
 ## Edit case studies
 
-Open **Case studies** in the editor menu. Add the project title, summary, and story. Use the cover description field to describe a meaningful cover image. Turn off **Draft** when a project is ready for a production build. **Show under Featured work** includes that project in Featured work sections. In **Featured work → Layout**, choose **Grid** or **List**. Grid offers separate column settings for desktop and mobile. Set **Projects to show** to limit the cards, or leave it blank to show all featured case studies.
+Open **Case studies** in the editor menu. In **Page settings**, edit the title, summary, story, author, date, and cover. Choose or add a **Case study category** and open **Search engine listing** to preview the search title, description, and URL. Set **Content visibility** to **Published** when the project is ready for a production build. The Case studies list shows the saved **Category** and **Status**.
+
+Open **Case study story → Layout** to set the content width and the desktop or mobile position of the story. Open **Typography** to set the text alignment for each device. **Show under Featured work** includes the published project in Featured work sections. The **Case study category** filter is available in **Featured work** and **Project listing**. In **Featured work → Layout**, choose **Grid** or **List** and set **Projects to show**. Grid offers separate column settings for desktop and mobile.
 
 The example case study is a draft for trying the editor. Replace it with approved work before publishing.
 
 ## Edit blog posts
 
-Open **Blogs** in the main menu and choose **Add File**. Enter a title, summary, and post content. You can also add a cover image and SEO overrides. Turn off **Draft** when the post is ready for the public build. Published posts appear at `/blog/<slug>/` and in date order on `/blog/`.
+Open **Blogs** in the main menu and choose **Add File**. Enter a title, summary, and post content. You can also add an author, date, cover image, and SEO overrides. Use **Page settings** to edit the author, choose or add a **Blog category**, and preview the **Search engine listing**. Save the post to make a new category available in the other blog category selectors. Set **Content visibility** to **Published** when the post is ready for the public build. Use the **Category** and **Status** columns in the Blogs list to review saved posts. Published posts appear at `/blog/<slug>/` and in date order on `/blog/`.
 
 The example blog post is a draft for trying the editor.
 
 Open **Pages → Blog** to edit the index and its **Blog posts** section. Enable **Show in main navigation** there to add Blog to the global header.
+
+In **Homepage → Blog posts**, use **Blog category** to show all categories or one category. The section only shows published posts, in the editor preview and on the live site.
+
+To clear a category from one entry, choose **Uncategorized** and save it. To remove a shared category, choose **Manage categories** beside the category picker, open **Article categories** in Global Settings, select **Remove**, and save. Entries in a removed category appear as uncategorized, and sections using its filter show all published entries. Select **Restore** and save to bring back the category and its earlier assignments.
 
 ## Edit SEO metadata
 

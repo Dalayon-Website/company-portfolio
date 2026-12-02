@@ -137,10 +137,13 @@ function historyStack(direction: Direction) {
   return direction === 'undo' ? undo : redo;
 }
 
+export function isPreviewSaving() {
+  return route === window.location.hash && Array.from(forms.values()).some(({ form }) => form.submitting);
+}
+
 export function canReplayPreviewEdit(direction: Direction) {
   const next = historyStack(direction).at(-1);
-  return route === window.location.hash && Boolean(next && forms.has(next.formId)) &&
-    !Array.from(forms.values()).some(({ form }) => form.submitting);
+  return route === window.location.hash && Boolean(next && forms.has(next.formId)) && !isPreviewSaving();
 }
 
 export function replayPreviewEdit(direction: Direction) {
