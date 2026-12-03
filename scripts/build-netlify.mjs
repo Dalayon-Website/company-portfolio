@@ -17,10 +17,14 @@ function run(entry, args, env = process.env) {
 
 if (clientId && token) {
   // TinaCloud validates the search settings as part of the shared schema.
-  run('node_modules/@tinacms/cli/bin/tinacms', ['build', '--noTelemetry', '--no-client-build-cache', '--skip-search-index'], {
+  const searchToken = process.env.TINA_SEARCH_TOKEN?.trim();
+  const tinaArgs = ['build', '--noTelemetry', '--no-client-build-cache'];
+  if (!searchToken) tinaArgs.push('--skip-search-index');
+  run('node_modules/@tinacms/cli/bin/tinacms', tinaArgs, {
     ...process.env,
     NEXT_PUBLIC_TINA_CLIENT_ID: clientId,
     TINA_TOKEN: token,
+    TINA_SEARCH_TOKEN: searchToken,
   });
 
   // The CLI embeds the build token in the generated SDK. Use the function's environment at runtime.

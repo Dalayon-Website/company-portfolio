@@ -282,7 +282,8 @@ function PageControls() {
           activeFieldName={template.activeFieldName} openTemplate={() => select(template.tinaForm, pageSettingsPath)} />
       )}
       <PublishPanel template={template?.tinaForm} header={groups[0].form} footer={groups[2].form}
-        pages={pages} path={activePage} select={select} navigate={(url) => navigateEditorPage({ url })} />
+        pages={pages} path={activePage} isLocal={cms.api.tina?.isLocalMode ?? true} select={select}
+        navigate={(url) => navigateEditorPage({ url })} />
       <SectionOutline key={state.route} groups={groups} activeFormId={activeFormId} publishedPaths={publishedPaths}
         automaticHeaderLinks={automaticHeaderLinks} disclosures={disclosures} select={select} />
     </div>

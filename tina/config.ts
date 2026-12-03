@@ -146,7 +146,7 @@ export default defineConfig({
   token: process.env.TINA_TOKEN,
   build: { publicFolder: '.tina-local', outputFolder: 'admin' },
   media: { tina: { publicFolder: 'public', mediaRoot: 'uploads' } },
-  search: { tina: { stopwordLanguages: ['eng'] } },
+  search: { tina: { indexerToken: process.env.TINA_SEARCH_TOKEN, stopwordLanguages: ['eng'] } },
   cmsCallback: (cms) => {
     refreshCloudPreview(cms);
     organizeAdminMenu(cms);

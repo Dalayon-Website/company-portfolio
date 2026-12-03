@@ -1,6 +1,7 @@
 import client from '../../tina/__generated__/client';
 import { visibleArticleCategory } from '../lib/article-categories';
 import { homeDocument, projectFolderSlug, templatePreviewPath, type EditorialCollection, type EditorPage } from '../lib/editor-pages';
+import { hasTemplateContent } from '../lib/publish-readiness';
 import { getSiteSettings } from './data';
 
 type CloudDocument = {
@@ -12,11 +13,12 @@ type CloudDocument = {
   category?: string | null;
   date?: string | null;
   featured?: boolean | null;
+  _values?: unknown;
   _sys: { path: string; relativePath: string };
 };
 
 type Connection = { edges: { node: CloudDocument | null }[]; pageInfo: { hasNextPage: boolean; endCursor: string } };
-const fields = { sitePage: 'showInNavigation', project: 'category author date featured', blog: 'category author date' };
+const fields = { sitePage: 'showInNavigation _values', project: 'category author date featured', blog: 'category author date' };
 
 async function readDocuments(collection: EditorialCollection) {
   const connection = `${collection}Connection`;
@@ -59,7 +61,9 @@ export async function getCloudPageOptions(collection: EditorialCollection | null
     const url = templatePreviewPath(path);
     return url ? [{ name: entry.title, path, url, hideTitle: entry.hideTitle,
       publishedUrl: entry.draft === false ? publishedPath(name, entry._sys.relativePath) : undefined,
-      showInNavigation: entry.showInNavigation ?? undefined, author: entry.author, date: entry.date ?? undefined,
+      showInNavigation: entry.showInNavigation ?? undefined,
+      hasContent: name === 'sitePage' ? hasTemplateContent(entry._values) : undefined,
+      author: entry.author, date: entry.date ?? undefined,
       featured: entry.featured === true,
       category: name === 'sitePage' ? undefined : visibleArticleCategory(entry.category, siteSettings.removedArticleCategories?.[name]),
     }] : [];

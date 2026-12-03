@@ -69,8 +69,9 @@ function useReferencedFilesSlot() {
   return { anchor, slot };
 }
 
-export function PublishPanel({ template, header, footer, pages, path, select, navigate }: {
+export function PublishPanel({ template, header, footer, pages, path, isLocal, select, navigate }: {
   template?: Form; header?: Form; footer?: Form; pages?: EditorPage[]; path?: string;
+  isLocal: boolean;
   select: (form: Form, field?: string) => void; navigate: (url: string) => void;
 }) {
   const { anchor, slot } = useReferencedFilesSlot();
@@ -90,6 +91,7 @@ export function PublishPanel({ template, header, footer, pages, path, select, na
     .filter(({ items }) => items.length > 0);
   const summary = groups.map(({ countLabel, items }) => items.length + ' ' + countLabel).join(' · ');
   const unsaved = sources.filter(({ dirty }) => dirty).map(({ label }) => label);
+  const saveStatus = unsaved.length ? 'Unsaved in ' + unsaved.join(', ') : isLocal ? 'Saved locally' : 'Saved to GitHub';
   const savedVisibility = path === homeDocument || !templateState.savedDraft
     ? 'Ready to publish' : 'Draft';
 
@@ -98,9 +100,9 @@ export function PublishPanel({ template, header, footer, pages, path, select, na
       <summary>Publish readiness <span>{summary || (pages ? 'No issues found' : 'Checking…')}</span></summary>
       <div className="dalayon-publish-panel__body">
         <dl>
-          <div><dt>Editor changes</dt><dd>{unsaved.length ? 'Unsaved in ' + unsaved.join(', ') : 'Saved locally'}</dd></div>
+          <div><dt>Editor changes</dt><dd>{saveStatus}</dd></div>
           <div><dt>Saved visibility</dt><dd>{template ? savedVisibility : 'Loading'}</dd></div>
-          <div><dt>Public deployment</dt><dd>Unverified here. Check Netlify Deploys after pushing saved changes.</dd></div>
+          <div><dt>Public deployment</dt><dd>{isLocal ? 'Push your saved changes, then check Netlify Deploys.' : 'Check Netlify Deploys for the build from your latest save.'}</dd></div>
         </dl>
         {!pages && <p>Page and link checks are waiting for site content.</p>}
         {issues.length === 0 ? <p>No issues found in the available checks.</p> : groups.map(({ label, priority, items, sections }) => (
