@@ -1,8 +1,12 @@
 # DALAYON Company Portfolio Handoff
 
-**Status on 3 December 2026.** Netlify production is on `433f6b2`. The hosted preview, image sizing, and saved Global Settings updates below passed local checks with the Netlify adapter and await staging. The project owner makes the final Publish decision. Live form delivery remains unverified.
+**Status on 3 December 2026.** GitHub `main` is at `69ed5a0`, and its Netlify build is **Ready** for review. Production is live on `433f6b2`. Auto publish is off. The project owner makes the final **Publish deploy** decision. The updated editor passed local Netlify adapter checks. Verification on the staged Netlify URL and live form delivery remain open. [Staged Netlify build](https://app.netlify.com/projects/dalayon-portfolio-preview/deploys?av=deploy&avDeploy=6b1178c57aec584efc0e6a0d)
 
-Keep this handoff current after each meaningful change to editor behavior, the content model, or deployment. Add the newest dated entry at the top of **Change log** with what changed, what was verified and where, and what remains open. Group related edits in one entry. The [README](README.md) holds day-to-day editor and build instructions.
+## Handoff workflow
+
+1. **Read before starting.** Open this file at the beginning of each project task. Check the current status, the newest change-log entries, and any pending verification.
+2. **Update after making changes.** Before closing a task that changes code, content, documentation, TinaCMS or Netlify settings, or deployment state, add a dated entry at the top of **Change log**. Record what changed, what was checked and where, and any remaining work. Group related changes in one entry. For changes made in online TinaCMS, record them when you sync their GitHub commits into this checkout.
+3. **Keep the guides current.** Update the status above when build or deployment status changes. Update the [README](README.md) when day-to-day editing, setup, build, or release steps change.
 
 - [DALAYON GitHub repository](https://github.com/Dalayon-Website/company-portfolio)
 - [Astro tutorial and build journal](https://chatgpt.com/space/page_c459cd885f488191a8c61c1c5177d6b8)
@@ -49,7 +53,7 @@ Paths below are relative to the repository root.
 
 Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage** from the main menu. The outline is on the left, the live preview is in the center, and section and block settings open on the right. Choose **Desktop**, **Laptop**, **Tablet**, or **Mobile** above the preview. Use **Add section** to search the available sections and preview their layouts. A section’s three-dot menu includes **Add above**, **Add below**, and **Duplicate**.
 
-Use **Save page**, **Save header**, or **Save footer** at the top right to write the active group’s content and order to `src/content/`. Save each group you edit. A blue progress line appears during saves, and **Changes saved** confirms success. Open **Publish readiness** below **Referenced Files** to find incomplete content and jump to the relevant settings.
+Use **Save page**, **Save header**, or **Save footer** at the top right to save the active group. Local TinaCMS writes to `src/content/`. Online TinaCMS commits to the connected GitHub branch. Save each group you edit. A blue progress line appears during saves, and **Changes saved** confirms success. Use **Open saved preview** for the current document’s saved version in a separate tab, including drafts. Open **Publish readiness** below **Referenced Files** to find incomplete content and jump to the relevant settings.
 
 Open **Global Settings** to manage branding, colors, typography, page content width, buttons, and the default inquiry email. In a preview, **Template** edits the selected page and **Header** and **Footer** edit shared sections. Published pages opted into navigation appear after the links you arrange in the Header group. Draft and missing site pages are filtered from both menus.
 
@@ -74,7 +78,7 @@ Check what each new feature adds to the production build. The full site performa
 Start development once to generate the local TinaCMS types before running Astro’s type check.
 
 ```powershell
-npm run astro -- check
+npm run astro -- check --config astro.editor.config.mjs
 npm run build
 npm run preview
 ```
@@ -83,14 +87,38 @@ The standard static build writes to `dist/` and excludes local editor routes and
 
 For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public origin. Check the generated canonical URLs and sitemap before uploading. The build procedure is in the [README](README.md#build-and-publish).
 
+## Transfer ownership
+
+1. **GitHub.** Pull any online TinaCMS saves and push the approved code, content, drafts, and uploads. Record the final `main` commit. Verify that a fresh clone includes `src/content/`, `public/uploads/`, the custom TinaCMS code, `tina/tina-lock.json`, `package-lock.json`, and `netlify.toml`. If the repository moves to a different organization, reconnect TinaCloud and Netlify to it and update the repository path in [the hosted folder-action handler](src/editor/cloud-project-folders.ts).
+2. **TinaCloud.** Grant the incoming owner project Admin access and test their own sign-in at `/admin/index.html`. Check the linked repository and allowed site origins. If the project needs to leave its current TinaCloud organization, confirm the move with [TinaCloud Support](https://tina.io/docs/support).
+3. **Netlify.** Transfer the existing project to the client’s team. Check billing, domain and DNS access where applicable, and form notifications. Export existing submissions if needed. Keep **Auto publish** off. Recreate the credentials under the incoming owner’s control using [the environment setup instructions](README.md#enable-online-editing-on-netlify). Update `TINA_FOLDER_OWNER_ID` and replace the repository-scoped `GITHUB_FOLDER_TOKEN`.
+4. **Verify access.** Have the incoming owner clone the repo, run `npm ci` and `npm run dev`, and open the local editor. Then sign in online, save a test draft to the agreed branch, verify the GitHub commit and the separate saved preview tab, and check search and folder actions using disposable content. Review a staged build and have the incoming owner publish it when ready. Revoke replaced credentials after verification.
+
+The separate **DALAYON Website Ownership Handover** Word document is the shareable version of this checklist.
+
 ## Change log
+
+### 2026-12-03 — Client and developer README instructions
+
+- Added responsibility by update type, the client’s edit-to-publish workflow, developer build commands, and the details to send when a build, sign-in, preview, or form needs attention. The site owner retains the final publish decision.
+- Verified the README links within the repository, the Astro type check, and a local static build.
+
+### 2026-12-03 — Handoff maintenance workflow
+
+- Added a repository instruction to read this handoff before starting and update it before finishing work that changes the project.
+
+### 2026-12-03 — Netlify staging and ownership handover
+
+- Confirmed that `69ed5a0` is on GitHub `main` and is **Ready** in Netlify. Production remains on `433f6b2` with Auto publish off.
+- Verified the published editor’s saved previews for FAQ, Example case study, and Example blog post, plus search and the **Priorities** folder on local and online TinaCMS. GitHub recorded the hosted rename from `twast` to `Priorities`. Opened and canceled the online **Delete folder** confirmation. A completed hosted deletion remains unverified.
+- Prepared the Astro-themed Word handover and documented repository access, TinaCloud and Netlify ownership, credential replacement, and the incoming owner’s release checks.
 
 ### 2026-12-03 — Hosted TinaCMS previews and responsive image sizing
 
 - Send complete hosted preview documents with Tina’s form data in the body. The editor retries once if a hosted response arrives incomplete.
 - Slideshow uses the first visible slide’s image proportions at the active viewport size. Hero banners and Gallery carousels can also use TinaCloud image dimensions.
 - Page, case study, and blog previews use the latest saved Global Settings from TinaCloud. Blank saved page previews show their page title when it is set to display.
-- Opened the saved section and nested block panels on the current online editor and checked all eight Global Settings categories. The local Netlify adapter fixture verified desktop and mobile TinaCloud image dimensions, slide navigation, private preview responses, and the Header, Home, and Footer live-preview updates. Astro checks and both builds passed. Verify the fix end to end on Netlify after a build is staged.
+- Opened the saved section and nested block panels on the published editor and checked all eight Global Settings categories. The local Netlify adapter fixture verified desktop and mobile TinaCloud image dimensions, slide navigation, private preview responses, and the Header, Home, and Footer live-preview updates. In Chrome, a simulated incomplete preview recovered in one retry and registered all three editor groups. A complete response loaded on its first request. Astro checks and both builds passed. The staged Netlify editor still needs an end-to-end check.
 
 ### 2026-12-03 — Visual editor search, text fields, and save labels
 
@@ -128,7 +156,7 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 
 ### 2026-12-03 — Full-width mobile editor views
 
-- Added Outline, Edit, and Preview below 740 px. Selecting a section opens Edit. The mobile Preview uses the phone's full width and includes unsaved changes. **Open in new tab** opens the saved version.
+- Added **Sections**, **Settings**, and **Preview** below 740 px. Selecting a section opens **Settings**. The mobile Preview uses the phone's full width and includes unsaved changes. **Open saved preview** opens the saved version.
 - Chrome checks covered full-width views, the section actions menu, and Global Settings. Switching views and resizing back to desktop preserved the active editor and unsaved Hero, Header, and page-title edits.
 
 ### 2026-12-03 — Duplicate live preview requests
@@ -149,7 +177,7 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 ### 2026-12-03 — Tina Preview button
 
 - Added **Preview** above the page. It opens the last saved version of the current page, case study, or blog post in a new browser tab, including drafts. The original tab keeps its editing session and unsaved edits.
-- Verified the new-tab action in Chrome with the keyboard, after switching pages, and at widths from 320 to 739 px. The Astro type check and static build passed. Standalone preview routes are only available through the local editor.
+- Verified the new-tab action in Chrome with the keyboard, after switching pages, and at widths from 320 to 739 px. The Astro type check and static build passed. The hosted editor also supports standalone preview after TinaCloud sign-in.
 - Created and saved a temporary draft in TinaCMS, opened it from the Pages list, and verified that Preview opened its exact title and URL in a separate tab. Opening from that list uses browser history navigation, so the preview link also updates when the editor frame changes. Removed the temporary draft after testing.
 - Created a fresh draft case study and blog post in TinaCMS and verified each title and story in its own Preview tab alongside the editor. Preview can read the saved article directly from Tina while Astro indexes a new file. Removed both test drafts after verification.
 

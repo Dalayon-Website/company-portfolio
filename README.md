@@ -1,10 +1,26 @@
 # DALAYON Company Portfolio
 
+## Who handles each update
+
+| Update | Who handles it |
+| --- | --- |
+| Copy, images, links, page sections, case studies, blog posts, and the shared Header, Footer, or Global Settings | The client or content editor updates these in [online TinaCMS](https://dalayon-portfolio-preview.netlify.app/admin/index.html). |
+| Template behavior, design defaults, new TinaCMS fields, redirects, build errors, login, or deployment settings | The developer updates the code or configuration and supplies a checked build for review. |
+| Content approval, publishing, and the destination for form submissions | The client or site owner approves the changes and publishes the matching deploy in Netlify. |
+
+### Client workflow
+
+1. Edit in TinaCMS and save the group you changed. Keep new content as **Draft** while it is under review. Use **Open saved preview** to review the saved version and the in-editor **Preview** to check unsaved edits and mobile layout.
+2. Check **Publish readiness**, links, images, and shared header or footer changes. Once the content is approved, switch its visibility to **Ready to publish** and save.
+3. Open the matching **Ready** deploy in [Netlify](https://app.netlify.com/projects/dalayon-portfolio-preview/deploys). The site owner reviews its preview, then uses **Publish deploy**. Check the public URL after it goes live.
+
+An online TinaCMS save creates a GitHub commit and can queue a Netlify build. TinaCMS **Ready to publish** makes a document eligible for the public build. Netlify **Ready** means the build is available for review. The public site updates when the owner publishes that build. [Netlify deploy management](https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/)
+
 ## Run the site and visual editor
 
 ### 1. Clone the repository once
 
-Install Git and Node.js 22.23.4 or newer. Accept your GitHub invitation. You’ll need **Write** access to push a review branch to the DALAYON repository.
+Install Git and Node.js 22.23.4 or newer. Use Node.js 24 to match Netlify. Accept your GitHub invitation. You’ll need **Write** access to push a review branch to the DALAYON repository.
 
 ```powershell
 git clone https://github.com/Dalayon-Website/company-portfolio.git
@@ -14,7 +30,7 @@ npm ci
 
 ### 2. Pull the latest changes and start Tina
 
-From the `company-portfolio` folder, start each task on a fresh branch. Use a branch name that describes your edit, like `content/homepage-update`.
+From the `company-portfolio` folder, read [HANDOFF.md](HANDOFF.md) before starting. Pull `main` before editing content that may have changed in online TinaCMS, then start on a branch that describes your edit.
 
 ```powershell
 git switch main
@@ -52,7 +68,7 @@ Use **Desktop**, **Laptop**, **Tablet**, or **Mobile** above the live preview to
 
 On a narrow screen, use **Sections**, **Settings**, and **Preview** at the bottom of the editor. Selecting a section opens its **Settings**. **Preview** fills the screen with the current draft, including unsaved edits.
 
-Click **Open saved preview** in the desktop toolbar or mobile Preview view to open the last saved version in a separate browser tab. Saved drafts can be previewed this way too.
+Click **Open saved preview** in the desktop toolbar or mobile Preview view to open the last saved version of the current page, case study, or blog post in a separate tab. You can preview saved drafts locally or in the signed-in online editor. Keep the preview tab open while you save in TinaCMS so it can refresh with the latest saved changes. The embedded preview also shows unsaved edits.
 
 If you leave a document with unsaved edits, choose **Stay**, **Discard and leave**, or **Save and leave**. On a new document, choose **Stay** and use the form’s **Save** button to create the draft.
 
@@ -68,7 +84,7 @@ The main menu groups Homepage under **Main page**, Pages, Case studies, and Blog
 
 Copy fields in Tina have a rich-text toolbar. Use bold and italic in headings, and add subheadings, links, or lists in longer text. Captions and announcements also support inline links.
 
-Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Use **Find a section** to search existing sections and blocks, or choose **Add section** to insert one. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save page**, **Save header**, or **Save footer** writes the active group's changes and keeps the live preview open. A blue line shows save progress, then **Changes saved** confirms success. Manage collections from Tina’s main menu.
+Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Use **Find a section** to search existing sections and blocks, or choose **Add section** to insert one. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save page**, **Save header**, or **Save footer** saves the active group and keeps the live preview open. A blue line shows save progress, then **Changes saved** confirms success. Opening a section such as Hero or Video leaves Save disabled until you edit. Manage collections from Tina’s main menu.
 
 Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. The info button beside **Page settings** explains what belongs there. Use the eye button in the outline to show or hide a section or block in the preview, then save its group. Use a section’s action menu to **Add above**, **Add below**, or **Duplicate** its content and settings. You can duplicate individual blocks from their action menus too.
 
@@ -82,7 +98,7 @@ Section and block editors group related fields under headings such as **Content*
 
 Open a section under **Sections**. In **Typography**, use **Use global default** where offered to inherit the site-wide setting. An explicit value applies to the selected section. Use **Mobile heading size**, **Mobile text size**, or **Mobile button text size** where available. **Same as desktop** keeps the existing responsive typography. Media uses the available width on small screens. Hero and Image with text can use either global button style.
 
-Open **Homepage → Template → Hero** to edit the heading and text under **Content**. Use **Buttons** to set a primary link and an optional second button. The primary button defaults to Work when its link is blank. Use **Media 1** for the main image and **Mobile media** for an optional mobile image. **Layout** controls media position, alignment, gap, width, and height. Use **Appearance** for background and text colors.
+Open **Homepage → Template → Hero** to edit the heading and text under **Content**. Use **Buttons** to set a primary link and an optional second button. The primary button defaults to Work when its link is blank. Use **Media 1** for the main image and **Mobile media** for an optional mobile image. **Layout** controls media position, alignment, gap, width, and height. With **Banner (behind text)** selected, set **Height → Adapt to image** to size the banner from the desktop or mobile image in use. Use **Appearance** for background and text colors.
 
 Hero images appear behind the text by default. Use **Layout → Media position** to choose **Below text** or a split layout. For a banner, set **Alignment**, **Position**, and **Height**. Choose **Adapt to image** to size the banner from the selected desktop or mobile image without cropping. The banner can grow if the text needs more room. With an image selected, use **Appearance → Media overlay** for a solid tint or gradient. The first section’s **Full screen** height includes the space used by the header and announcement bar. A Banner with no image displays as a text Hero.
 
@@ -100,7 +116,7 @@ Choose **Slideshow** to add slides to the current page. Under **Slides**, add an
 
 Open the slideshow’s **Typography** settings to set sizes for all slides. An individual slide can override the heading, text, and button sizes. Heading presets scale with the preview width.
 
-In the slideshow’s section settings, **Width** controls the section width and **Content position** places content **On media** or **Below media**. Under **Media height**, choose **Adapt to image** to use the proportions of each slide’s desktop or mobile image. Choose **Adapt to first slide image** to use the first visible slide with an image as the height reference. Later images fill that same area and can crop if their proportions differ. Under **Padding**, both **Top** and **Bottom** default to **None**. Choose **Custom** to set either edge from 0 to 100 px.
+In the slideshow’s section settings, **Width** controls the section width and **Content position** places content **On media** or **Below media**. Under **Media height**, choose **Adapt to image** to use each slide’s desktop or mobile image proportions. Choose **Adapt to first slide image** to size the media area from the first visible slide with an image. The mobile preview uses that slide’s mobile image when one is set. Later slides keep the same media height and can crop if their proportions differ. Under **Padding**, both **Top** and **Bottom** default to **None**. Choose **Custom** to set either edge from 0 to 100 px.
 
 Under **Navigation**, use **Icons** to show chevrons and **Pagination** to choose dots, a counter, or none. Use **Controls placement** to put navigation over the image or below the slide. For chevrons over the image, use **Arrow visibility** to choose when they appear.
 
@@ -112,7 +128,7 @@ To extend the page Template menu, add a section template in `tina/page-sections.
 
 In **Template → Add section**, choose **Marquee**, **Email signup**, **Blog posts**, **Video**, **FAQ**, **Multicolumn**, or **Multirow**. Their Layout, Typography, Appearance, and Padding panels include mobile controls. Empty sections show placeholders in Tina’s preview, and you can click a placeholder with the preview inspector to open its settings. Add and reorder marquee blocks, questions, columns, and rows from the outline.
 
-In **Gallery → Layout**, choose **Grid** for an even set of images, **Slideshow** for one image at a time, **Carousel** for a horizontal strip, or **Editorial** for a layout with larger featured images. Empty galleries use thumbnail placeholders in the editor preview.
+In **Gallery → Layout**, choose **Grid** for an even set of images, **Slideshow** for one image at a time, **Carousel** for a horizontal strip, or **Editorial** for a layout with larger featured images. Set the Carousel **Aspect ratio** to **Auto (first image)** to use the first visible image’s proportions, including images from TinaCloud. Empty galleries use thumbnail placeholders in the editor preview.
 
 - **Marquee** repeats Text, Icon, Logo, and Divider blocks. Layout sets the direction, speed, block spacing, width, and optional heading. Marquee uses edge-to-edge **Full width** by default. Add a custom logo or use the logo from Global Settings. Visitors who prefer reduced motion see a static strip.
 - **Email signup** offers stacked and side-by-side layouts, desktop and mobile form widths, and an integrated or separate submit button. Submissions go to **Netlify → Forms → newsletter** for the homepage, or a page-specific form on other routes. To send newsletters, export the entries or connect an email provider separately.
@@ -125,6 +141,8 @@ In **Gallery → Layout**, choose **Grid** for an even set of images, **Slidesho
 ## Edit Global Settings, the header, and the footer
 
 Open **Global Settings** in TinaCMS. **Brand** contains the site name, logo, and favicon. Use **Colors**, **Typography**, **Page layout**, and **Buttons** to set the defaults and check the homepage preview before saving. Page content width applies to the main content, and case study text has its own reading width. The favicon appears in the browser tab after saving and reloading.
+
+After saving Global Settings online, open a page, case study, or blog post preview to see the latest saved settings. The public site picks up the changes when the project owner publishes the corresponding Netlify build.
 
 Under **Buttons**, open **Primary** or **Secondary** to set background, text, and border colors. Use the palette or set a custom color with the picker or a hex code. Clear the custom color to use the palette selection again.
 
@@ -186,17 +204,28 @@ When connecting the GitHub repository to the intended Netlify project:
 
 ## Build and publish
 
-    npm run build
-    npm run preview
+### Developer build checks
+
+On a fresh clone, run `npm ci` and start `npm run dev` once to generate the Tina types. Use a second terminal in the repository for the checks below. Run `npm ci` again when `package-lock.json` changes.
+
+~~~powershell
+npm run astro -- check --config astro.editor.config.mjs
+npm run build
+npm run preview
+~~~
 
 The standard build writes the public static site to `dist/`. Local editor tools and draft content are excluded. The local TinaCMS editor saves edits under `src/content/` for review and commit through Git.
+
+- For a Tina schema change, review and commit any resulting change to `tina/tina-lock.json`. Commit new images from `public/uploads/` alongside the content that uses them. Tina regenerates `tina/__generated__/` and `.tina-local/` locally.
+- Netlify uses Node.js 24, runs `npm run build:netlify`, and publishes `dist/` as configured in `netlify.toml`. Check the hosted editor on the staged Netlify build when a change affects TinaCloud, server-rendered previews, or Netlify settings. [Netlify build configuration](https://docs.netlify.com/build/configure-builds/overview/)
+- When handing a build to the client, include its Netlify permalink, the Git commit, the pages or settings that changed, and anything the client should confirm. Record verification and any open checks in [HANDOFF.md](HANDOFF.md#handoff-workflow).
 
 ### Enable online editing on Netlify
 
 1. In TinaCloud, connect the `company-portfolio` repository and add the deployed site's origin under **Configuration → Site URLs**. Use the origin without `/admin`. Create a read-only token for the branch being deployed.
 2. In the Netlify project, add `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN` with Builds and Functions scopes. Use the project Client ID and read-only token from TinaCloud. Store the token as a secret in Netlify.
 3. Keep **Auto publish** off under **Activity → Deploys**. Updates to the connected `main` branch queue builds for review. Netlify runs `npm run build:netlify` using the committed `tina/tina-lock.json`. With both variables set it includes the authenticated admin and preview routes. With neither set it builds the public static site. For hosted document search, add the TinaCloud Search token as the secret `TINA_SEARCH_TOKEN`. Enable Builds if your plan lets you choose scopes.
-4. Review the staged build in Netlify. The project owner uses **Publish deploy** when ready. After the first publication with the hosted editor, sign in at `/admin/index.html` on the deployed origin and verify **Open saved preview**. Netlify supplies the branch for the deployment. Set `NEXT_PUBLIC_TINA_BRANCH` only if the editor should use a different branch.
+4. When the build shows **Ready** in Netlify, review it before publishing. The project owner uses **Publish deploy** when ready. Netlify supplies the branch for the deployment. Set `NEXT_PUBLIC_TINA_BRANCH` only if the editor should use a different branch.
 
 Keep using `npm run dev` for local editing. TinaCloud saves are GitHub commits. If the repository is public, saved draft files are visible on GitHub, so keep private drafts local. Pull changes committed by the online editor before editing the same content locally. [TinaCloud deployment setup](https://tina.io/docs/tinacloud/overview)
 
@@ -210,3 +239,23 @@ npm run build
 ```
 
 With a production origin, Astro generates canonical URLs, absolute social sharing image URLs, and a sitemap linked in `robots.txt`. Builds without a production origin and Netlify preview builds emit `noindex` and omit the sitemap. For a manual preview, build with `SITE_URL` unset.
+
+### Review the online editor before publishing
+
+Open the **Permalink** for the ready deploy in Netlify, then append `/admin/index.html` to that origin. For a private build, sign in to Netlify first. If TinaCloud needs permission for the staging URL, add that exact origin under **Configuration → Site URLs** and remove the entry after review.
+
+Sign in to TinaCMS and check that Home loads with the Header, Template, and Footer controls. Compare the slideshow at desktop and mobile widths. Open a saved draft in a new tab and verify it is the right document. If Home still opens blank, switch to another page and back to Home.
+
+### When an update needs attention
+
+| What you see | What to check or send |
+| --- | --- |
+| The public site still shows the previous version | The site owner checks that the document is **Ready to publish** and compares the expected Git commit with **What’s live now** in Netlify. A newer **Ready** build still needs the owner’s **Publish deploy** click. |
+| Netlify reports a build failure | Send the deploy link, commit, and first relevant error under **Build log** to the developer. The developer checks the failure before retrying. |
+| Online `/admin/` is missing or sign-in fails | The developer checks that the deploy contains the hosted editor, the TinaCloud Client ID and content token are set, the branch is correct, and TinaCloud allows the exact site origin. The site owner confirms the editor has a TinaCloud project invitation. |
+| A preview is wrong, blank, or missing media | Send the page or article name, editor or deploy URL, viewport, and whether you saw it in the embedded preview or a separate saved preview tab. Include a screenshot for layout issues. |
+| A contact or newsletter form changed | The client confirms the intended recipient. After publishing, verify [form submission and delivery](#contact-form-submissions) with a test. |
+
+## Transfer website ownership
+
+Hand over the GitHub repository, TinaCloud project access, and the existing Netlify project together. The incoming owner should confirm local and online editing, replace the relevant credentials, and make the final **Publish deploy** click. Follow the [ownership transfer checklist](HANDOFF.md#transfer-ownership).
