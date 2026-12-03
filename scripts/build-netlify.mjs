@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const clientId = process.env.NEXT_PUBLIC_TINA_CLIENT_ID?.trim();
 const token = process.env.TINA_TOKEN?.trim();
@@ -15,7 +16,23 @@ function run(entry, args, env = process.env) {
 }
 
 if (clientId && token) {
-  run('node_modules/@tinacms/cli/bin/tinacms', ['build', '--noTelemetry']);
+  run('node_modules/@tinacms/cli/bin/tinacms', ['build', '--noTelemetry', '--no-client-build-cache'], {
+    ...process.env,
+    NEXT_PUBLIC_TINA_CLIENT_ID: clientId,
+    TINA_TOKEN: token,
+    TINA_PUBLIC_DISABLE_SEARCH: '1',
+  });
+
+  // The CLI embeds the build token in the generated SDK. Use the function's environment at runtime.
+  const clientPath = 'tina/__generated__/client.ts';
+  const client = readFileSync(clientPath, 'utf8');
+  const tokenLiteral = `token: ${JSON.stringify(token)}, queries`;
+  const runtimeClient = client.replace(tokenLiteral, 'token: process.env.TINA_TOKEN, queries');
+  if (client === runtimeClient || runtimeClient.includes(JSON.stringify(token))) {
+    throw new Error('Could not replace the generated Tina SDK token with a runtime environment reference.');
+  }
+  writeFileSync(clientPath, runtimeClient);
+
   run('node_modules/astro/bin/astro.mjs', ['build', '--config', 'astro.editor.config.mjs'], {
     ...process.env,
     DALAYON_HOSTED_EDITOR: '1',

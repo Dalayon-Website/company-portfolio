@@ -194,11 +194,11 @@ The standard build writes the public static site to `dist/`. Local editor tools 
 ### Enable online editing on Netlify
 
 1. In TinaCloud, connect the `company-portfolio` repository and add the deployed site's origin under **Configuration → Site URLs**. Use the origin without `/admin`. Create a read-only token for the branch being deployed.
-2. In the Netlify project, add `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN` as build environment variables. Use the project Client ID and read-only token from TinaCloud. Store the token as a secret in Netlify.
-3. Deploy the branch containing this configuration and `tina/tina-lock.json`. Netlify runs `npm run build:netlify`. With both variables set it generates the authenticated admin and preview routes alongside the public static pages. With neither set it builds the public static site.
-4. Open `/admin/index.html` on the deployed origin, sign in, and verify **Open saved preview** and a test draft save on the intended branch. Netlify supplies the branch for the deployment. Set `NEXT_PUBLIC_TINA_BRANCH` only if the editor should use a different branch.
+2. In the Netlify project, add `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN` with Builds and Functions scopes. Use the project Client ID and read-only token from TinaCloud. Store the token as a secret in Netlify.
+3. Keep **Auto publish** off under **Activity → Deploys**. Updates to the connected `main` branch queue builds for review. Netlify runs `npm run build:netlify` using the committed `tina/tina-lock.json`. With both variables set it includes the authenticated admin and preview routes. With neither set it builds the public static site. TinaCloud search is disabled in the hosted editor until search indexing is configured.
+4. Review the staged build in Netlify. The project owner uses **Publish deploy** when ready. After the first publication with the hosted editor, sign in at `/admin/index.html` on the deployed origin and verify **Open saved preview**. Netlify supplies the branch for the deployment. Set `NEXT_PUBLIC_TINA_BRANCH` only if the editor should use a different branch.
 
-Keep using `npm run dev` for local editing. Pull changes committed by the online editor before editing the same content locally. [TinaCloud deployment setup](https://tina.io/docs/tinacloud/overview)
+Keep using `npm run dev` for local editing. TinaCloud saves are GitHub commits. If the repository is public, saved draft files are visible on GitHub, so keep private drafts local. Pull changes committed by the online editor before editing the same content locally. [TinaCloud deployment setup](https://tina.io/docs/tinacloud/overview)
 
 For a production build, set `SITE_URL` to the final site origin. Netlify-hosted production builds use Netlify’s `URL` when `SITE_URL` is unset. For a manual production upload from PowerShell, set the origin before building:
 
