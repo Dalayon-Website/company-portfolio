@@ -17,7 +17,6 @@ export default defineConfig({
   adapter: hosted ? netlify() : node({ mode: 'standalone' }),
   integrations: [
     ...(hosted ? publicConfig.integrations ?? [] : []),
-    tina(),
     {
       name: 'dalayon-editor-routes',
       hooks: {
@@ -45,6 +44,7 @@ export default defineConfig({
         },
       },
     },
+    tina(),
   ],
   vite: {
     server: {

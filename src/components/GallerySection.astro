@@ -20,8 +20,9 @@ const editor = Boolean(tinaField(section));
 const photosField = tinaField(section, 'photos') || undefined;
 const photos = (section.photos ?? []).flatMap((photo, index) => {
   if (!photo || photo.hidden) return [];
-  const image = sectionImagePath(photo.image);
-  return image || editor ? [{ photo, index, image }] : [];
+  const mobile = sectionImagePath(photo.mobileImage);
+  const image = sectionImagePath(photo.image) ?? mobile;
+  return image || editor ? [{ photo, index, image, mobile }] : [];
 });
 const configuredColumns = options?.galleryDesktopColumns;
 const desktopColumns = typeof configuredColumns === 'number' && Number.isInteger(configuredColumns) &&
@@ -33,20 +34,24 @@ const scrollable = items.length > 1 && (layout === 'slideshow' || carousel);
 const Gallery = scrollable ? 'gallery-carousel' : 'div';
 const gap = options?.galleryColumnGap;
 const aspect = options?.galleryImageRatio;
-const ratio = carousel && aspect === 'adapt' ? await uploadAspectRatio(photos.find(({ image }) => image)?.image)
-  : aspect === 'portrait' ? 4 / 5 : aspect === 'landscape' ? 3 / 2 : 1;
+const referencePhoto = carousel && aspect === 'adapt' ? photos.find(({ image }) => image) : undefined;
+const referenceRatio = await uploadAspectRatio(referencePhoto?.image);
+const needsImageDimensions = referencePhoto && (!referenceRatio ||
+  (referencePhoto.mobile && referencePhoto.mobile !== referencePhoto.image));
+const ratio = referenceRatio ?? (aspect === 'portrait' ? 4 / 5 : aspect === 'landscape' ? 3 / 2 : 1);
 const icon = carousel ? options?.galleryIcon : undefined;
 const shape = carousel ? options?.galleryIconShape : undefined;
 const styles = carousel ? {
   '--gallery-column-gap': typeof gap === 'number' && gap >= 0 && gap <= 100 ? gap + 'px' : '12px',
   '--gallery-columns-desktop': Math.min(desktopColumns, items.length),
   '--gallery-columns-mobile': Math.min(mobileColumns, items.length),
-  '--gallery-ratio': ratio ?? 1,
+  '--gallery-ratio': needsImageDimensions ? `var(--loaded-image-ratio, ${ratio})` : ratio,
 } : undefined;
 ---
 
 {items.length > 0 && (
   <Gallery class="section-gallery" data-layout={layout} data-scrollable={scrollable ? '' : undefined} style={styles}
+    data-image-fit={needsImageDimensions ? '' : undefined}
     data-desktop-peek={carousel && items.length > desktopColumns ? '' : undefined}
     data-mobile-peek={carousel && items.length > mobileColumns ? '' : undefined}>
     {/* Keep Tina's editable region on the track so the inspector does not capture arrow clicks. */}
@@ -56,7 +61,8 @@ const styles = carousel ? {
         data-tina-field={photosField}>
         {items.map((item) => (
           <li>
-            {item?.image ? <SectionPhoto photo={item.photo} block loading={scrollable ? 'lazy' : undefined} /> : (
+            {item?.image ? <SectionPhoto photo={item.photo} block loading={scrollable ? 'lazy' : undefined}
+              fitReference={Boolean(needsImageDimensions && item === referencePhoto)} /> : (
               <div class="section-gallery__thumbnail" data-section-placeholder aria-hidden={item ? undefined : 'true'}
                 data-tina-field={item ? tinaField(section, 'photos', item.index) || undefined : undefined}>
                 {item && <span>Choose a gallery image.</span>}

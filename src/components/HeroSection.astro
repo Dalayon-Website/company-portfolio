@@ -37,6 +37,8 @@ const [imageRatio, mobileRatio] = bannerHeight === 'adapt' ? await Promise.all([
   desktopImage && mobileImage !== desktopImage ? uploadAspectRatio(mobileImage) : undefined,
 ]) : [];
 const bannerRatio = imageRatio ?? mobileRatio;
+const needsImageDimensions = bannerHeight === 'adapt' && (!imageRatio || (desktopImage && mobileImage &&
+  mobileImage !== desktopImage && !mobileRatio));
 const { overlay } = colors ?? {};
 const overlayMode = banner && (overlay?.mode === 'solid' || overlay?.mode === 'gradient') ? overlay.mode : undefined;
 const overlayColor = overlay?.color;
@@ -79,7 +81,8 @@ const hasCopy = Boolean((hasHeading && !hideHeading) || copyText(section.eyebrow
   'hero--centered': (banner ? layout?.horizontalPosition : layout?.alignment) === 'center',
   'hero--banner': banner,
 }]} style={styles} data-tina-field={sectionField}
-  data-hero-height={bannerHeight === 'adapt' && !bannerRatio ? 'auto' : bannerHeight}
+  data-hero-height={bannerHeight}
+  data-image-fit={needsImageDimensions ? '' : undefined}
   data-hero-horizontal={banner ? layout?.horizontalPosition : undefined}
   data-hero-vertical={banner ? layout?.verticalPosition : undefined}
   data-hero-overlay={overlayMode}
@@ -116,7 +119,8 @@ const hasCopy = Boolean((hasHeading && !hideHeading) || copyText(section.eyebrow
     {image && (
       <picture class="hero__image" data-tina-field={mediaField}>
         {desktopImage && mobileImage && <source media="(max-width: 39.999rem)" srcset={mobileImage} />}
-        <img src={image} alt={media?.alt?.trim() ?? ''} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : 'auto'} />
+        <img src={image} alt={media?.alt?.trim() ?? ''} data-fit-image={needsImageDimensions ? '' : undefined}
+          loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : 'auto'} />
       </picture>
     )}
   </div>

@@ -3,9 +3,11 @@ import client from '../../tina/__generated__/client';
 import { articleDirectories, type ArticleCollection } from '../lib/editor-pages';
 import {
   BlogPartsFragmentDoc, FooterGroupPartsFragmentDoc, HeaderGroupPartsFragmentDoc, PagePartsFragmentDoc,
-  ProjectPartsFragmentDoc, SitePagePartsFragmentDoc,
+  ProjectPartsFragmentDoc, SitePagePartsFragmentDoc, SiteSettingsPartsFragmentDoc,
   type BlogQuery, type FooterGroupQuery, type HeaderGroupQuery, type PageQuery, type ProjectQuery, type SitePageQuery,
+  type SiteSettingsQuery,
 } from '../../tina/__generated__/types';
+import { siteSettings, type SiteSettings } from '../lib/site-settings';
 
 const primaryForm = { priority: 'primary' } as const;
 
@@ -33,7 +35,7 @@ function documentField(field: string, path: string, fragment: string) {
   }`;
 }
 
-export function getPagePreview<T extends TemplateDocument>({ document, relativePath, group }: PagePreviewScope<T>) {
+export async function getPagePreview<T extends TemplateDocument>({ document, relativePath, group }: PagePreviewScope<T>) {
   const fragment = fragments[document];
   const fields = {
     template: documentField(document, '$relativePath', fragment.name),
@@ -42,11 +44,29 @@ export function getPagePreview<T extends TemplateDocument>({ document, relativeP
   };
   // Tina opens the first document in a query. A single payload registers all three forms together.
   const order: PreviewGroup[] = [group, ...(['template', 'header', 'footer'] as const).filter((item) => item !== group)];
-  const query = `query EditorPage($relativePath: String!) { ${order.map((item) => fields[item]).join('\n')} }
-    ${fragment.source}\n${HeaderGroupPartsFragmentDoc}\n${FooterGroupPartsFragmentDoc}`;
+  const documents = order.map((item) => fields[item]).join('\n');
+  const queryStart = 'query EditorPage($relativePath: String!) { ' + documents;
+  const fragmentsSource = `\n${fragment.source}\n${HeaderGroupPartsFragmentDoc}\n${FooterGroupPartsFragmentDoc}`;
+  const query = queryStart + ' }' + fragmentsSource;
   const variables = { relativePath };
-  return requestWithMetadata<PagePreviewData<T>>(client.request<PagePreviewData<T>>({ query, variables }, {})
-    .then(({ data }) => ({ data, query, variables })), primaryForm);
+  let settings: SiteSettings = siteSettings;
+  const result = await requestWithMetadata<PagePreviewData<T>>((async () => {
+    if (!import.meta.env.PROD) {
+      const { data } = await client.request<PagePreviewData<T>>({ query, variables }, {});
+      return { data, query, variables };
+    }
+    // Fetch the saved theme alongside the three editable documents. Keep settings
+    // out of the Tina form query so this screen still registers only those forms.
+    const previewQuery = queryStart + ' siteSettings(relativePath: "site.json") { ...SiteSettingsParts } }' +
+      fragmentsSource + `\n${SiteSettingsPartsFragmentDoc}`;
+    const { data } = await client.request<PagePreviewData<T> & Partial<SiteSettingsQuery>>(
+      { query: previewQuery, variables }, {},
+    );
+    settings = data.siteSettings ?? siteSettings;
+    delete data.siteSettings;
+    return { data, query, variables };
+  })(), primaryForm);
+  return { ...result, settings };
 }
 
 export const getSiteSettings = () =>

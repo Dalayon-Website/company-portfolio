@@ -5,7 +5,7 @@ import { publicDir } from 'astro:config/server';
 import { imageMetadata } from 'astro/assets/utils';
 
 export async function uploadAspectRatio(image?: string) {
-  if (!image) return;
+  if (!image?.startsWith('/uploads/')) return;
   try {
     const [uploads, file] = await Promise.all([
       realpath(fileURLToPath(new URL('uploads/', publicDir))),

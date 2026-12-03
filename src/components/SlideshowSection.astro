@@ -73,6 +73,8 @@ const [desktopRatio, mobileRatio] = referenceSlide ? await Promise.all([
   referenceSlide.mobile !== referenceSlide.image ? uploadAspectRatio(referenceSlide.mobile) : undefined,
 ]) : [];
 const referenceRatio = desktopRatio ?? mobileRatio;
+const needsImageDimensions = referenceSlide && (!desktopRatio ||
+  (referenceSlide.mobile && referenceSlide.mobile !== referenceSlide.image && !mobileRatio));
 const styles = getSectionStyles(layout);
 if (referenceRatio) {
   styles['--slide-reference-desktop-ratio'] = String(referenceRatio);
@@ -98,6 +100,7 @@ const touchOnlyPagination = hidePlayPauseForMouse && !dots && !counter;
     'slideshow--edge': layout?.sectionWidth === 'edge',
   }]}
     style={styles} data-height={layout?.slideHeight} data-first-image-size={referenceRatio ? '' : undefined}
+    data-image-fit={needsImageDimensions ? '' : undefined}
     data-dalayon-editor-target={sectionField} data-slideshow-section={sectionField ? sectionIndex : undefined}
     data-slideshow-multiple={multiple ? '' : undefined} data-delay={delay}
     data-slideshow-loop={playback?.loop === false ? 'off' : undefined}
@@ -121,7 +124,9 @@ const touchOnlyPagination = hidePlayPauseForMouse && !dots && !counter;
               {image && (
                 <picture class="slideshow__image" data-tina-field={tinaField(slide, desktop ? 'image' : 'mobileImage') || undefined}>
                   {desktop && mobile && <source media="(max-width: 39.999rem)" srcset={mobile} />}
-                  <img src={image} alt={slide.alt?.trim() ?? ''} loading={first && visibleIndex === 0 ? 'eager' : 'lazy'}
+                  <img src={image} alt={slide.alt?.trim() ?? ''}
+                    data-fit-image={needsImageDimensions && index === referenceSlide?.index ? '' : undefined}
+                    loading={(first && visibleIndex === 0) || (needsImageDimensions && index === referenceSlide?.index) ? 'eager' : 'lazy'}
                     fetchpriority={first && visibleIndex === 0 ? 'high' : 'auto'} draggable="false" />
                 </picture>
               )}

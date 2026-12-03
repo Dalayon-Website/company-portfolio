@@ -6,7 +6,7 @@ import home from '../content/pages/home.json';
 import Layout from '../layouts/Layout.astro';
 import { articleDirectories, contentPath } from '../lib/editor-pages';
 import { defaultStorySections } from '../lib/page-sections';
-import { getPagePreview, getSavedArticle, getSiteSettings } from './data';
+import { getPagePreview, getSavedArticle } from './data';
 import EditorArticle from './EditorArticle.astro';
 
 interface Props {
@@ -34,7 +34,7 @@ const cloudPage = hosted && documentPath ? await getPagePreview({ document, rela
   }) : undefined;
 const savedArticle = collection && relativePath ? (hosted ? cloudPage?.data[collection]
   : !article ? await getSavedArticle(collection, relativePath) : undefined) : undefined;
-const cloudSettings = hosted ? (await getSiteSettings()).data.siteSettings : undefined;
+const cloudSettings = cloudPage?.settings;
 const cloudData = cloudPage?.data[document];
 const data = cloudData ?? article?.data ?? savedArticle ?? sitePage?.data ?? home;
 const Content = article && (await render(article)).Content;
@@ -55,8 +55,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         </ArticleStory>
       </HomeSections>
     )}
-    {savedArticle && collection && <EditorArticle entry={savedArticle} kind={collection} preview={false} />}
-    {!missing && !collection && <HomeSections data={data} showTitle={Boolean(sitePage)} />}
+    {savedArticle && collection && <EditorArticle entry={savedArticle} kind={collection} preview={false} settings={cloudSettings} />}
+    {!missing && !collection && <HomeSections data={data} showTitle={kind === 'page'} settings={cloudSettings} />}
   </main>
 </Layout>
 

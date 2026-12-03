@@ -8,9 +8,10 @@ interface Props {
   photo: SectionPhotoData;
   block?: boolean;
   loading?: 'eager' | 'lazy';
+  fitReference?: boolean;
 }
 
-const { photo, block = false, loading } = Astro.props;
+const { photo, block = false, loading, fitReference = false } = Astro.props;
 const desktopSrc = sectionImagePath(photo.image);
 const mobileSrc = sectionImagePath(photo.mobileImage);
 const src = desktopSrc ?? mobileSrc;
@@ -21,6 +22,7 @@ const src = desktopSrc ?? mobileSrc;
     <picture>
       {desktopSrc && mobileSrc && <source media="(max-width: 39.999rem)" srcset={mobileSrc} />}
       <img src={src} alt={photo.alt ?? ''} loading={loading} fetchpriority={loading === 'eager' ? 'high' : undefined} decoding="async"
+        data-fit-image={fitReference ? '' : undefined}
         data-tina-field={tinaField(photo, desktopSrc ? 'image' : 'mobileImage') || undefined} />
     </picture>
     {copyText(photo.caption) && <figcaption data-tina-field={tinaField(photo, 'caption') || undefined}><RichCopy value={photo.caption} inline /></figcaption>}

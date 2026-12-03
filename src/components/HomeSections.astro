@@ -18,23 +18,22 @@ import VideoSection from './VideoSection.astro';
 import { getProjects, projectPath } from '../lib/projects';
 import { marqueeDefaultWidth } from '../lib/marquee';
 import { blogPostPath, getBlogPosts } from '../lib/blogs';
-import { allArticleCategories, filterArticleCategories, visibleArticleCategory, type RemovedArticleCategories } from '../lib/article-categories';
+import { allArticleCategories, filterArticleCategories, visibleArticleCategory } from '../lib/article-categories';
 import { getSectionType, isFeaturedProjectLimit, type PageTemplate } from '../lib/page-sections';
 import { copyText } from '../lib/rich-copy';
 import { getSectionStyles } from '../lib/section-layout';
-import { siteSettings } from '../lib/site-settings';
+import { siteSettings, type SiteSettings } from '../lib/site-settings';
 import { resolvePaletteColor } from '../lib/site-theme';
 
 interface Props {
   data: PageTemplate;
   showTitle?: boolean;
   preview?: boolean;
-  inquiryEmail?: string | null;
-  removedArticleCategories?: RemovedArticleCategories | null;
+  settings?: SiteSettings;
 }
 
-const { data, showTitle = false, preview = false, inquiryEmail = siteSettings.navigation?.inquiryEmail,
-  removedArticleCategories = siteSettings.removedArticleCategories } = Astro.props;
+const { data, showTitle = false, preview = false, settings = siteSettings } = Astro.props;
+const { navigation, removedArticleCategories } = settings;
 const sections = (data.sections ?? []).flatMap((section, sectionIndex) => {
   if (!section || section.hidden) return [];
   return [{ section, sectionIndex, type: getSectionType(section) }];
@@ -84,7 +83,7 @@ const postLinks = posts.map((post) => ({ ...post.data, href: blogPostPath(post),
   if (type === 'text') return <RichTextSection section={section} />;
   if (type === 'image') return <ImageWithTextSection section={section} first={index === 0} />;
   if (type === 'contact') {
-    return <ContactFormSection section={section} sectionIndex={sectionIndex} primary={index === firstContactIndex} inquiryEmail={inquiryEmail} />;
+    return <ContactFormSection section={section} sectionIndex={sectionIndex} primary={index === firstContactIndex} inquiryEmail={navigation?.inquiryEmail} />;
   }
   if (type === 'newsletter') {
     return <EmailSignupSection section={section} sectionIndex={sectionIndex} primary={index === firstNewsletterIndex} styles={styles} />;

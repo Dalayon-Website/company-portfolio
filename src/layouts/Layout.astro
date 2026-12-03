@@ -103,9 +103,13 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
       if (document.documentElement.hasAttribute('data-editor-preview') || document.querySelector('site-video-player')) {
         void import('../scripts/video-player.js');
       }
+      if (editorFrame || document.querySelector('[data-fit-image]')) {
+        void import('../scripts/image-fit.js');
+      }
     </script>
   </head>
   <body>
     {showSiteChrome ? <SiteChrome settings={settings} preview={preview} header={header} footer={footer}><slot /></SiteChrome> : <slot />}
+    {preview && <span hidden data-dalayon-preview-complete></span>}
   </body>
 </html>

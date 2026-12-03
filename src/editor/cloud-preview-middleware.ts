@@ -3,7 +3,7 @@ import { canPreview, previewCookie } from './cloud-preview-auth';
 
 export const onRequest = defineMiddleware(async ({ url, cookies }, next) => {
   if (!/^\/(?:_cms|tina-island)(?:\/|$)/.test(url.pathname) || url.pathname === '/_cms/session') return next();
-  const headers = new Headers({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+  const headers = new Headers({ 'Cache-Control': 'private, no-store, no-transform', 'X-Robots-Tag': 'noindex, nofollow' });
   const token = cookies.get(previewCookie)?.value;
   if (!token || !await canPreview(`Bearer ${token}`)) {
     headers.set('Content-Type', 'text/html; charset=utf-8');
@@ -13,5 +13,22 @@ export const onRequest = defineMiddleware(async ({ url, cookies }, next) => {
   const privateHeaders = new Headers(response.headers);
   headers.forEach((value, key) => privateHeaders.set(key, value));
   privateHeaders.set('Content-Security-Policy', "frame-ancestors 'self'");
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: privateHeaders });
+  let body: BodyInit | null = response.body;
+  if (body && response.ok && privateHeaders.get('Content-Type')?.startsWith('text/html')) {
+    // Keep Tina's large form payloads in the body, where HTML permits them. Send a
+    // complete document to Netlify's HTML rewriter, including the injected forms.
+    const html = await response.text();
+    const headEnd = html.indexOf('</head>');
+    const completion = html.lastIndexOf('<span hidden data-dalayon-preview-complete');
+    const forms = /<div data-tina-form="[^"]*"(?: data-tina-primary)? hidden><\/div>/g;
+    let document = html;
+    if (headEnd !== -1 && completion > headEnd) {
+      const head = html.slice(0, headEnd);
+      const formMarkup = head.match(forms)?.join('') ?? '';
+      document = head.replace(forms, '') + html.slice(headEnd, completion) + formMarkup + html.slice(completion);
+    }
+    body = new TextEncoder().encode(document);
+    privateHeaders.set('Content-Length', String(body.byteLength));
+  }
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: privateHeaders });
 });

@@ -1,6 +1,6 @@
 # DALAYON Company Portfolio Handoff
 
-**Status on 3 December 2026.** The latest implementation verified locally is `227ae4c` on `main`. The Astro site and TinaCMS editor run locally. The type check, static build, and Tina desktop and mobile checks passed. Hosted Netlify deployment and live form delivery remain unverified.
+**Status on 3 December 2026.** Netlify production is on `433f6b2`. The hosted preview, image sizing, and saved Global Settings updates below passed local checks with the Netlify adapter and await staging. The project owner makes the final Publish decision. Live form delivery remains unverified.
 
 Keep this handoff current after each meaningful change to editor behavior, the content model, or deployment. Add the newest dated entry at the top of **Change log** with what changed, what was verified and where, and what remains open. Group related edits in one entry. The [README](README.md) holds day-to-day editor and build instructions.
 
@@ -84,6 +84,13 @@ The standard static build writes to `dist/` and excludes local editor routes and
 For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public origin. Check the generated canonical URLs and sitemap before uploading. The build procedure is in the [README](README.md#build-and-publish).
 
 ## Change log
+
+### 2026-12-03 — Hosted TinaCMS previews and responsive image sizing
+
+- Send complete hosted preview documents with Tina’s form data in the body. The editor retries once if a hosted response arrives incomplete.
+- Slideshow uses the first visible slide’s image proportions at the active viewport size. Hero banners and Gallery carousels can also use TinaCloud image dimensions.
+- Page, case study, and blog previews use the latest saved Global Settings from TinaCloud. Blank saved page previews show their page title when it is set to display.
+- Opened the saved section and nested block panels on the current online editor and checked all eight Global Settings categories. The local Netlify adapter fixture verified desktop and mobile TinaCloud image dimensions, slide navigation, private preview responses, and the Header, Home, and Footer live-preview updates. Astro checks and both builds passed. Verify the fix end to end on Netlify after a build is staged.
 
 ### 2026-12-03 — Visual editor search, text fields, and save labels
 

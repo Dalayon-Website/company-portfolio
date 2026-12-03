@@ -486,6 +486,17 @@ export function installPreviewToolbar(cms: TinaCMS) {
     detachPreview?.();
     inspector = undefined;
     const doc = frame?.contentDocument;
+    if (doc?.readyState === 'complete' && !cms.api.tina?.isLocalMode && previewPageUrl(doc.URL) &&
+      doc.documentElement.hasAttribute('data-editor-preview') && !doc.querySelector('[data-dalayon-preview-complete]')) {
+      const retry = new URL(doc.URL);
+      if (!retry.searchParams.has('preview-retry')) {
+        // Recover once if the host sends only part of the preview document.
+        retry.searchParams.set('preview-retry', '1');
+        retry.searchParams.set('tina-edit', '1');
+        frame?.contentWindow?.location.replace(retry.href);
+        return;
+      }
+    }
     if (doc) {
       const currentInspector = attachPreviewInspector(
         doc,

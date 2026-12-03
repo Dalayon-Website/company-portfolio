@@ -6,7 +6,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { footerGroup, headerGroup } from '../lib/layout-groups';
 import type { SeoPage } from '../lib/seo';
-import { siteSettings } from '../lib/site-settings';
+import type { SiteSettings } from '../lib/site-settings';
 import type { PagePreviewData, PagePreviewScope } from './data';
 import { islands } from './islands';
 
@@ -15,19 +15,20 @@ interface Props {
   includeSiteName?: boolean;
   scope: PagePreviewScope;
   chrome: Pick<PagePreviewData, 'headerGroup' | 'footerGroup'>;
+  settings: SiteSettings;
 }
 
-const { page, includeSiteName, scope, chrome } = Astro.props;
+const { page, includeSiteName, scope, chrome, settings } = Astro.props;
 ---
 
-<Layout page={page} includeSiteName={includeSiteName} showSiteChrome={false} preview>
-  <SiteChrome settings={siteSettings}>
+<Layout page={page} includeSiteName={includeSiteName} settings={settings} showSiteChrome={false} preview>
+  <SiteChrome settings={settings}>
     <TinaIsland slot="header" name="header-group" wrapper={islands['header-group'].wrapper} params={scope} primary={scope.group === 'header'}>
-      <SiteHeader group={chrome.headerGroup ?? headerGroup} settings={siteSettings} preview />
+      <SiteHeader group={chrome.headerGroup ?? headerGroup} settings={settings} preview />
     </TinaIsland>
     <slot />
     <TinaIsland slot="footer" name="footer-group" wrapper={islands['footer-group'].wrapper} params={scope} primary={scope.group === 'footer'}>
-      <SiteFooter group={chrome.footerGroup ?? footerGroup} settings={siteSettings} preview />
+      <SiteFooter group={chrome.footerGroup ?? footerGroup} settings={settings} preview />
     </TinaIsland>
   </SiteChrome>
 </Layout>
