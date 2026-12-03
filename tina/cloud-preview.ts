@@ -4,10 +4,15 @@ const path = '/_cms/session';
 let signedOut = false;
 let refreshing: Promise<void> | undefined;
 
-export async function startCloudPreview(token: string | null | undefined) {
-  if (!token) return;
+type PreviewTokens = { id_token?: string; access_token?: string };
+
+async function startCloudPreview(tokens: PreviewTokens | null | undefined) {
+  // TinaCloud's redirect login can store only an access token.
+  const token = tokens?.id_token ?? tokens?.access_token;
+  if (!token) return false;
   const response = await fetch(path, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error('TinaCloud signed in, but the site could not open an authenticated preview.');
+  return true;
 }
 
 export async function stopCloudPreview() {
@@ -20,7 +25,7 @@ export function refreshCloudPreview(cms: TinaCMS) {
   const client = cms.api.tina;
   if (!client || client.isLocalMode || typeof window === 'undefined') return;
   client.onLogin = async ({ token }) => {
-    await startCloudPreview(token?.id_token);
+    await startCloudPreview(token);
     signedOut = false;
   };
   client.onLogout = stopCloudPreview;
@@ -28,9 +33,8 @@ export function refreshCloudPreview(cms: TinaCMS) {
   const refresh = () => {
     if (signedOut || refreshing) return;
     refreshing = (async () => {
-      const token = (await client.authProvider.getToken())?.id_token;
-      if (!token || signedOut) return;
-      await startCloudPreview(token);
+      const tokens = await client.authProvider.getToken();
+      if (signedOut || !await startCloudPreview(tokens)) return;
       const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
       if (frame?.contentDocument?.querySelector('[data-dalayon-preview-sign-in]')) frame.contentWindow?.location.reload();
     })().catch(() => {}).finally(() => { refreshing = undefined; });
