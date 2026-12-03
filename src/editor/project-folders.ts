@@ -2,18 +2,13 @@ import type { APIRoute } from 'astro';
 import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, rmdir } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import client from '../../tina/__generated__/client';
-import { articleDirectories, contentPath, projectFolderSlug, type ProjectFolderUrl } from '../lib/editor-pages';
+import { articleDirectories, contentPath, isProjectFolderMarker, projectFolderSlug, validProjectFolderName, type ProjectFolderUrl } from '../lib/editor-pages';
 import { getProjects, projectPath } from '../lib/projects';
 
 export const prerender = false;
 
 class FolderError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
-}
-
-function validName(name: unknown): name is string {
-  return typeof name === 'string' && name.length <= 255 && /^[a-z\d_.-]+$/i.test(name) &&
-    !name.endsWith('.') && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name);
 }
 
 async function folderState(path: string) {
@@ -47,7 +42,7 @@ async function folderFiles(path: string, prefix = ''): Promise<string[]> {
 }
 
 function visibleFileCount(files: string[]) {
-  return files.filter((name) => !name.endsWith('/.gitkeep.md') && name !== '.gitkeep.md').length;
+  return files.filter((name) => !isProjectFolderMarker(name)).length;
 }
 
 async function removeOldIndexEntries(path: string, relativePath: string, files: string[]) {
@@ -138,7 +133,7 @@ async function handleFolder(body: Record<string, unknown>) {
   const { action, path: relativePath, name, expectedFiles } = body;
   const parts = typeof relativePath === 'string' ? relativePath.split('/') : [];
   const listRoot = action === 'list' && relativePath === '';
-  if (!listRoot && (!parts.length || !parts.every(validName))) throw new FolderError('Choose a Case Studies folder.', 400);
+  if (!listRoot && (!parts.length || !parts.every(validProjectFolderName))) throw new FolderError('Choose a Case Studies folder.', 400);
   const { workspace, path } = await projectFolder(listRoot ? [] : parts);
 
   if (action === 'list') {
@@ -158,7 +153,7 @@ async function handleFolder(body: Record<string, unknown>) {
     return { files, urls };
   }
   if (action === 'rename') {
-    if (!validName(name)) throw new FolderError('Enter a folder name using letters, numbers, periods, dashes, or underscores.', 400);
+    if (!validProjectFolderName(name)) throw new FolderError('Enter a folder name using letters, numbers, periods, dashes, or underscores.', 400);
     if (parts.at(-1) === name) throw new FolderError('Enter a different folder name.', 400);
     const parents = parts.slice(0, -1);
     const destination = resolve(path, '..', name);

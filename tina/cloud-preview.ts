@@ -1,6 +1,7 @@
 import type { TinaCMS } from 'tinacms';
 
 const path = '/_cms/session';
+export const cloudPreviewReady = 'dalayon:cloud-preview-ready';
 let signedOut = false;
 let refreshing: Promise<void> | undefined;
 
@@ -12,6 +13,7 @@ async function startCloudPreview(tokens: PreviewTokens | null | undefined) {
   if (!token) return false;
   const response = await fetch(path, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error('TinaCloud signed in, but the site could not open an authenticated preview.');
+  window.dispatchEvent(new Event(cloudPreviewReady));
   return true;
 }
 

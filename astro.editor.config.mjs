@@ -32,6 +32,7 @@ export default defineConfig({
           if (hosted) {
             addMiddleware({ entrypoint: fileURLToPath(new URL('./src/editor/cloud-preview-middleware.ts', import.meta.url)), order: 'pre' });
             injectRoute({ pattern: '/_cms/session', entrypoint: './src/editor/cloud-preview-session.ts' });
+            injectRoute({ pattern: '/_cms/project-folders', entrypoint: './src/editor/cloud-project-folders.ts' });
           } else {
             injectRoute({ pattern: '/_cms/project-folders', entrypoint: './src/editor/project-folders.ts' });
           }

@@ -86,9 +86,9 @@ function addCollectionColumns(root: HTMLElement, collection: EditorialCollection
   }
 }
 
-export function createCollectionListUpdater(root: HTMLElement, cms: TinaCMS) {
+export function createCollectionListUpdater(root: HTMLElement, cms: TinaCMS, signal: AbortSignal) {
   const updateFilters = createCollectionFilters(root, cms);
-  const updateFolders = createCollectionFolders(root, cms);
+  const updateFolders = createCollectionFolders(root, cms, signal);
   let active: EditorialCollection | undefined;
   let projectRoute: string | undefined;
   let request: AbortController | undefined;
@@ -110,7 +110,7 @@ export function createCollectionListUpdater(root: HTMLElement, cms: TinaCMS) {
     if (!link) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) event.stopPropagation();
     else event.preventDefault(); // Tina's own click handler supplies routing and folder history.
-  }, true);
+  }, { capture: true, signal });
 
   return () => {
     const collection = currentStatusCollection();

@@ -7,6 +7,15 @@ export type ArticleCollection = keyof typeof articleDirectories;
 export type EditorialCollection = 'sitePage' | ArticleCollection;
 export type ProjectFolderUrl = { path: string; published: boolean };
 
+export function validProjectFolderName(name: unknown): name is string {
+  return typeof name === 'string' && name.length <= 255 && /^[a-z\d_.-]+$/i.test(name) &&
+    !name.endsWith('.') && !/^(?:\.git$|(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))/i.test(name);
+}
+
+export function isProjectFolderMarker(path: string) {
+  return path.split('/').at(-1) === '.gitkeep.md';
+}
+
 // Astro's default content loader lowercases folder segments and strips periods.
 export function projectFolderSlug(path: string) {
   return path.toLowerCase().replaceAll('.', '');

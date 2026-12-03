@@ -1,19 +1,22 @@
 import type { TinaAdminApi, TinaCMS } from 'tinacms';
-import { projectFolderSlug, type ProjectFolderUrl } from '../src/lib/editor-pages';
+import { projectFolderSlug, validProjectFolderName, type ProjectFolderUrl } from '../src/lib/editor-pages';
+import { cloudPreviewReady } from './cloud-preview';
 import { actionButton, createCollectionActionDialog } from './collection-actions';
 
 const route = '#/collections/project/~';
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const folderRoute = (path: string) => path ? route + '/' + path.split('/').map(encodeURIComponent).join('/') : route;
 
-async function requestFolder(path: string, fields: { action: 'list' | 'inspect' | 'rename' | 'delete'; name?: string; expectedFiles?: number; includeUrls?: boolean }) {
+type FolderResult = { files?: number; folders?: string[]; path?: string; revision?: string; urls?: ProjectFolderUrl[]; error?: string };
+
+async function requestFolder(path: string, fields: { action: 'list' | 'inspect' | 'rename' | 'delete'; name?: string; expectedFiles?: number; revision?: string; includeUrls?: boolean }) {
   const response = await fetch('/_cms/project-folders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path, ...fields }),
   });
-  const result: { files?: number; folders?: string[]; path?: string; urls?: ProjectFolderUrl[]; error?: string } = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Could not reach the local folder controls. Try again.');
+  const result: FolderResult = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not reach the folder controls. Try again.');
   return result;
 }
 
@@ -37,11 +40,12 @@ async function showRenameImpact(path: string, input: HTMLInputElement, parent: H
   message.textContent = 'Checking case study URLs…';
 
   try {
-    const { urls = [] } = await requestFolder(path, { action: 'inspect', includeUrls: true });
+    const result = await requestFolder(path, { action: 'inspect', includeUrls: true });
+    const { urls = [] } = result;
     const render = () => {
       const name = input.value.trim();
       const next = '/work/' + [parentOf(path), name].filter(Boolean).map(projectFolderSlug).join('/') + '/';
-      const affected = /^[a-z\d_.-]+$/i.test(name) && name.replaceAll('.', '') && next !== current ? urls : [];
+      const affected = validProjectFolderName(name) && next !== current ? urls : [];
       message.textContent = affected.length ? `${affected.length} case study ${affected.length === 1 ? 'URL will' : 'URLs will'} change.`
         : urls.length ? 'Enter a new folder name to check the URL changes.' : 'No case study URLs change when this folder is renamed.';
       list.replaceChildren(...affected.map(({ path: from, published }) => {
@@ -55,8 +59,10 @@ async function showRenameImpact(path: string, input: HTMLInputElement, parent: H
     };
     input.addEventListener('input', render);
     render();
-  } catch {
-    message.textContent = 'Could not check the URLs. Renaming may change case study links.';
+    return result;
+  } catch (failure) {
+    message.textContent = failure instanceof Error ? failure.message : 'Could not check the case study URLs.';
+    throw failure;
   }
 }
 
@@ -74,18 +80,20 @@ async function folderIndexed(admin: TinaAdminApi, path: string) {
   return false;
 }
 
-export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
+export function createCollectionFolders(root: HTMLElement, cms: TinaCMS, signal: AbortSignal) {
   const { dialog, heading, content } = createCollectionActionDialog('dalayon-folder-action-title');
   let pending = false;
   let scannedRoute: string | undefined;
   let foldersOnDisk: Set<string> | undefined;
+  const isLocal = cms.api.tina?.isLocalMode === true;
   dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
   dialog.addEventListener('close', () => { if (!dialog.open) dialog.remove(); });
 
   async function refresh(path: string, renamed: string | undefined, originalRoute: string) {
-    // Tina's content watcher updates the folder rows after the local filesystem operation.
-    for (let attempt = 0; renamed && attempt < 10; attempt++) {
-      if (await folderIndexed(cms.api.admin, renamed).catch(() => false)) break;
+    const indexedPath = renamed ?? path;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const indexed = await folderIndexed(cms.api.admin, indexedPath).catch(() => undefined);
+      if (indexed === Boolean(renamed)) break;
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
     if (window.location.hash !== originalRoute) return;
@@ -108,7 +116,7 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
     form.append(message);
     const input = document.createElement('input');
     const folderName = path.split('/').at(-1) ?? path;
-    let renameImpact: Promise<void> | undefined;
+    let renameImpact: Promise<FolderResult> | undefined;
     if (renaming) {
       const field = document.createElement('label');
       field.textContent = 'New folder name';
@@ -133,19 +141,24 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
     if (renaming) input.select();
 
     let expectedFiles: number | undefined;
+    let revision: string | undefined;
     if (renameImpact) {
       submit.disabled = true;
-      void renameImpact.finally(() => { submit.disabled = false; });
+      void renameImpact.then((result) => {
+        revision = result.revision;
+        submit.disabled = false;
+      }).catch(() => {});
     }
     if (!renaming) {
       submit.disabled = true;
       message.textContent = 'Checking folder contents…';
-      void requestFolder(path, { action: 'inspect' }).then(({ files }) => {
+      void requestFolder(path, { action: 'inspect' }).then(({ files, revision: inspectedRevision }) => {
         if (files === undefined) throw new Error('Could not check the folder contents.');
         expectedFiles = files;
-        message.textContent = files
-          ? `Permanently delete “${folderName}” and its ${files} ${files === 1 ? 'file' : 'files'}, including contents of nested folders?`
-          : `Permanently delete “${folderName}” and any empty subfolders?`;
+        revision = inspectedRevision;
+        const contents = files ? `its ${files} ${files === 1 ? 'file' : 'files'}, including contents of nested folders` : 'any empty subfolders';
+        message.textContent = isLocal ? `Delete “${folderName}” and ${contents} from this checkout?`
+          : `Delete “${folderName}” and ${contents} in one GitHub commit?`;
         submit.disabled = false;
       }).catch((failure: Error) => { message.textContent = failure.message; });
     }
@@ -157,7 +170,7 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
       input.disabled = cancel.disabled = submit.disabled = true;
       error.textContent = '';
       try {
-        const result = await requestFolder(path, { action, name: renaming ? input.value.trim() : undefined, expectedFiles });
+        const result = await requestFolder(path, { action, name: renaming ? input.value.trim() : undefined, expectedFiles, revision });
         submit.textContent = 'Updating list…';
         await refresh(path, result.path, originalRoute);
         dialog.close();
@@ -198,7 +211,7 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
     host.append(trigger);
   }
 
-  function updateFolderRows(currentPath: string, folders: Set<string>) {
+  function updateFolderRows(currentPath: string, folders?: Set<string>) {
     const table = root.querySelector<HTMLTableElement>('.overflow-x-auto > table');
     const shown = new Set<string>();
     for (const row of table?.tBodies[0]?.rows ?? []) {
@@ -207,7 +220,7 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
       if (row.cells.length !== 2 || pathCell?.colSpan !== 4 || !path?.startsWith('/')) continue;
       const folder = path.slice(1);
       // Tina can retain entries for folders whose files have moved or been deleted.
-      row.hidden = !folders.has(folder) || shown.has(folder);
+      row.hidden = (folders ? !folders.has(folder) : false) || shown.has(folder);
       if (row.hidden) continue;
       shown.add(folder);
       pathCell.dataset.dalayonFolderPath = '';
@@ -217,8 +230,8 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
     if (currentPath && breadcrumb) mountTrigger(breadcrumb, currentPath);
   }
 
-  return (collection?: string) => {
-    if (collection !== 'project' || !cms.api.tina?.isLocalMode) {
+  function update(collection?: string) {
+    if (collection !== 'project') {
       scannedRoute = undefined;
       foldersOnDisk = undefined;
       return;
@@ -230,13 +243,20 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
       scannedRoute = hash;
       foldersOnDisk = undefined;
       void requestFolder(currentPath, { action: 'list' }).then(({ folders }) => {
-        if (window.location.hash !== hash || !folders) return;
+        if (signal.aborted || window.location.hash !== hash || !folders) return;
         const prefix = currentPath ? currentPath + '/' : '';
         foldersOnDisk = new Set(folders.map((name) => prefix + name));
-        updateFolderRows(currentPath, foldersOnDisk);
+        updateFolderRows(currentPath, isLocal ? foldersOnDisk : undefined);
       }).catch(() => {});
     } else if (foldersOnDisk) {
-      updateFolderRows(currentPath, foldersOnDisk);
+      updateFolderRows(currentPath, isLocal ? foldersOnDisk : undefined);
     }
-  };
+  }
+
+  if (!isLocal) window.addEventListener(cloudPreviewReady, () => {
+    if (!window.location.hash.startsWith(route) || foldersOnDisk) return;
+    scannedRoute = undefined;
+    update('project');
+  }, { signal });
+  return update;
 }

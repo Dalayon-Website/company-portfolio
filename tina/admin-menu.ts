@@ -102,10 +102,9 @@ export function organizeAdminMenu(cms: TinaCMS) {
   scopeCollectionSearch(root);
   installCreateDocumentStyles();
   installCollectionListStyles();
-  const updateCollectionList = createCollectionListUpdater(root, cms);
-
   menuEvents?.abort();
   menuEvents = new AbortController();
+  const updateCollectionList = createCollectionListUpdater(root, cms, menuEvents.signal);
   const syncLocation = protectEditorNavigation(root, cms, menuEvents.signal);
   const updateMedia = installMediaAccessibility(root, menuEvents.signal);
   root.addEventListener('click', (event) => {

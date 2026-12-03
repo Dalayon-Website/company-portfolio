@@ -39,7 +39,7 @@ async function readDocuments(collection: EditorialCollection) {
   return documents;
 }
 
-function publishedPath(kind: EditorialCollection, path: string) {
+export function publishedPath(kind: EditorialCollection, path: string) {
   const slug = path.replace(/\.(json|md)$/, '');
   if (kind === 'sitePage') return `/${encodeURIComponent(slug)}/`;
   const prefix = kind === 'project' ? '/work/' : '/blog/';
