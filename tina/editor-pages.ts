@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { EditorArticleCategories } from '../src/lib/article-categories';
-import type { EditorPage } from '../src/lib/editor-pages';
+import type { EditorialCollection, EditorPage } from '../src/lib/editor-pages';
 import { internalLinkPath } from '../src/lib/site-links';
+import { requestEditorNavigation } from './editor-navigation';
 import { holdEditorOutline } from './outline-transition';
 
 async function getEditorData<T>(url: string, signal: AbortSignal): Promise<T | undefined> {
@@ -13,7 +14,8 @@ async function getEditorData<T>(url: string, signal: AbortSignal): Promise<T | u
   }
 }
 
-export const getEditorPages = (signal: AbortSignal) => getEditorData<EditorPage[]>('/_cms/page-options', signal);
+export const getEditorPages = (signal: AbortSignal, collection?: EditorialCollection) =>
+  getEditorData<EditorPage[]>('/_cms/page-options' + (collection ? '?collection=' + collection : ''), signal);
 const getEditorArticleCategories = (signal: AbortSignal) => getEditorData<EditorArticleCategories>('/_cms/page-options?view=article-categories', signal);
 
 export function editorPageForPath(pages: EditorPage[] | undefined, pathname: string) {
@@ -30,20 +32,21 @@ export function editorTemplateUrl(hash: string) {
   return '/_cms/home';
 }
 
-export function navigateEditorPage(page: Pick<EditorPage, 'url'>, hasUnsavedChanges: boolean, { reloadCurrent = false } = {}) {
+export function navigateEditorPage(page: Pick<EditorPage, 'url'>, { reloadCurrent = false } = {}) {
   const hash = '#/~' + page.url;
   const frame = document.querySelector<HTMLIFrameElement>('#tina-iframe');
   if (window.location.hash === hash) {
     if (reloadCurrent && frame) frame.src = page.url;
     return;
   }
-  if (hasUnsavedChanges && !window.confirm('Leave this preview and discard unsaved changes?')) return;
-  holdEditorOutline(hash);
-  window.location.hash = hash;
+  requestEditorNavigation(() => {
+    holdEditorOutline(hash);
+    window.location.hash = hash;
 
-  // Browser Back can change the document inside the frame while leaving Tina's src unchanged.
-  const destination = new URL(page.url, window.location.origin).href;
-  if (frame?.src === destination && frame.contentDocument?.URL !== destination) frame.src = page.url;
+    // Browser Back can change the document inside the frame while leaving Tina's src unchanged.
+    const destination = new URL(page.url, window.location.origin).href;
+    if (frame?.src === destination && frame.contentDocument?.URL !== destination) frame.src = page.url;
+  });
 }
 
 function createEditorDataHook<T>(load: (signal: AbortSignal) => Promise<T | undefined>) {
@@ -75,13 +78,17 @@ function createEditorDataHook<T>(load: (signal: AbortSignal) => Promise<T | unde
   }
 
   function subscribe(listener: () => void) {
-    if (!listeners.size) window.addEventListener('message', onContentUpdate);
+    if (!listeners.size) {
+      window.addEventListener('message', onContentUpdate);
+      window.addEventListener('dalayon:cloud-content-saved', refresh);
+    }
     listeners.add(listener);
     if (requestedFor !== window.location.hash) refresh();
     return () => {
       listeners.delete(listener);
       if (listeners.size) return;
       window.removeEventListener('message', onContentUpdate);
+      window.removeEventListener('dalayon:cloud-content-saved', refresh);
       // A field can remount on the same page. Keep its cached options across those remounts.
       if (!document.getElementById('tina-iframe')) {
         request?.abort();

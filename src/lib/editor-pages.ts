@@ -4,6 +4,13 @@ export const homeDocument = 'src/content/pages/home.json';
 export const settingsDocument = 'src/content/settings/site.json';
 export const articleDirectories = { blog: 'src/content/blogs/', project: 'src/content/projects/' } as const;
 export type ArticleCollection = keyof typeof articleDirectories;
+export type EditorialCollection = 'sitePage' | ArticleCollection;
+export type ProjectFolderUrl = { path: string; published: boolean };
+
+// Astro's default content loader lowercases folder segments and strips periods.
+export function projectFolderSlug(path: string) {
+  return path.toLowerCase().replaceAll('.', '');
+}
 const editorCollections = { 'site-pages': 'pages', projects: 'work', blogs: 'blog' } as const;
 
 export function contentPath(path: string) {

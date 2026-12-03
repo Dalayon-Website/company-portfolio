@@ -154,6 +154,12 @@ div:has(> .dalayon-outline-slot) { opacity: 1 !important; transition: none !impo
 .dalayon-editor-form .dalayon-setting-row--stacked { padding-inline: 0; white-space: normal; }
 .dalayon-editor-form .dalayon-setting-row--stacked:last-child { margin-block-end: 0; }
 .dalayon-editor-form .slate-editor { font-size: 13px; }
+.dalayon-editor-form [data-dalayon-rich-text] { min-block-size: 0; padding-block-end: 4px; }
+.dalayon-editor-form [data-dalayon-rich-text] [data-slate-editor="true"] {
+  min-block-size: 40px;
+  block-size: auto;
+  padding-block: 4px;
+}
 .dalayon-editor-form div:has(> input[type="file"]) > button.w-full > div.text-center {
   padding: 14px 8px;
   border: 1px dashed #aeb8c6;
@@ -211,6 +217,36 @@ div:has(> .dalayon-outline-slot) { opacity: 1 !important; transition: none !impo
 }
 
 .dalayon-outline { display: grid; font-size: .8125rem; }
+
+.dalayon-outline-search { padding: 7px 10px; }
+.dalayon-outline-search input {
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 6px 8px;
+  border: 1px solid #d8dce5;
+  border-radius: 4px;
+  color: inherit;
+  background: #fff;
+}
+.dalayon-outline-search input:focus-visible { outline: 2px solid #244f8f; outline-offset: 1px; }
+.dalayon-outline-search-group { padding: 6px 10px; border-block-start: 1px solid #e4e8ee; }
+.dalayon-outline-search-group h3 { margin-block-end: 3px; font-size: .75rem; font-weight: 600; }
+.dalayon-outline-search-group ul { padding: 0; margin: 0; list-style: none; }
+.dalayon-outline-search-group button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.dalayon-outline-search-group button:hover { background: #f5f7fb; }
+.dalayon-outline-search-group svg { flex: none; }
+.dalayon-outline-search-group small { display: block; }
+.dalayon-outline-search-results:not(:empty) + .dalayon-outline-no-matches { display: none; }
 
 .dalayon-page-settings, .dalayon-outline-group {
   min-inline-size: 0;
@@ -686,6 +722,9 @@ div:has(> .dalayon-outline-slot) { opacity: 1 !important; transition: none !impo
 }
 .dalayon-publish-panel__issues[data-priority="fix"] > summary { background: #fff2ee; color: #862f22; }
 .dalayon-publish-panel__issues > summary span { float: right; font-variant-numeric: tabular-nums; }
+.dalayon-publish-panel__section { padding: 4px 0; }
+.dalayon-publish-panel__section + .dalayon-publish-panel__section { border-top: 1px solid #d8dce5; }
+.dalayon-publish-panel__section h4 { margin: 2px 8px 0; font-size: .75rem; font-weight: 650; color: #444f64; }
 .dalayon-publish-panel__issues ul { padding: 2px 8px; }
 .dalayon-publish-panel__issues li + li { border-top: 1px solid #edf0f5; }
 .dalayon-publish-panel__issues button {

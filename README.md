@@ -31,7 +31,7 @@ npm run dev
 - [Local site](http://localhost:4321/)
 - [Visual editor](http://localhost:4321/admin/index.html#/~/_cms/home)
 
-Use the port printed by Astro if it differs. Choose **Enter Edit Mode** if prompted. Edit the page or section and click **Save** in Tina. Save each group you edit.
+Use the port printed by Astro if it differs. Choose **Enter Edit Mode** if prompted. Edit the page or section and use the active group’s save button in Tina. Save each group you edit.
 
 ### 3. Send your changes for review
 
@@ -48,9 +48,15 @@ On GitHub, choose **Compare & pull request**. Set **base** to `main` and **compa
 
 ## Use the visual editor
 
-Use **Desktop** or **Mobile** above the live preview to check both layouts while editing. Mobile uses a centered 390 px preview when space is available.
+Use **Desktop**, **Laptop**, **Tablet**, or **Mobile** above the live preview to check different screen sizes while editing. Mobile uses a centered 390 px preview when space is available.
 
-Use **Undo** and **Redo** beside the preview size controls to step through your edits. **Save** keeps the current history. Click **Save** again to write an undo or redo to the content files. Opening another page starts a fresh history, and **Reset** clears the selected group’s history.
+On a narrow screen, use **Sections**, **Settings**, and **Preview** at the bottom of the editor. Selecting a section opens its **Settings**. **Preview** fills the screen with the current draft, including unsaved edits.
+
+Click **Open saved preview** in the desktop toolbar or mobile Preview view to open the last saved version in a separate browser tab. Saved drafts can be previewed this way too.
+
+If you leave a document with unsaved edits, choose **Stay**, **Discard and leave**, or **Save and leave**. On a new document, choose **Stay** and use the form’s **Save** button to create the draft.
+
+Use **Undo** and **Redo** beside the preview size controls to step through your edits. Saving keeps the current history. Use the active group’s save button to write an undo or redo to the content files. Opening another page starts a fresh history, and **Reset** clears the selected group’s history.
 
 Press **Ctrl+Z** to undo and **Ctrl+Y** to redo builder edits from the preview or sidebar. Text fields retain their own editing shortcuts while focused.
 
@@ -62,11 +68,11 @@ The main menu groups Homepage under **Main page**, Pages, Case studies, and Blog
 
 Copy fields in Tina have a rich-text toolbar. Use bold and italic in headings, and add subheadings, links, or lists in longer text. Captions and announcements also support inline links.
 
-Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Expand a group, choose **Add section**, or select an existing section to edit it. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save** writes the active group's changes and keeps the live preview open. A blue line shows save progress, then **Changes saved** confirms success. Manage collections from Tina’s main menu.
+Choose a page, case study, or blog post in the **Page** picker. The outline lists **Header**, **Template**, and **Footer** in page order. Use **Find a section** to search existing sections and blocks, or choose **Add section** to insert one. Expand a link or image list under a section to see its items. Drag a section or item within its list, or use **Move up** or **Move down** in its actions menu. **Save page**, **Save header**, or **Save footer** writes the active group's changes and keeps the live preview open. A blue line shows save progress, then **Changes saved** confirms success. Manage collections from Tina’s main menu.
 
 Selecting a section or block opens its settings in the sidebar. Expand settings groups such as **Layout**, **Typography**, or **Appearance** in that panel. Use **Page outline** to return to the section list or **Page settings** to edit the current page’s title and options. The info button beside **Page settings** explains what belongs there. Use the eye button in the outline to show or hide a section or block in the preview, then save its group. Use a section’s action menu to **Add above**, **Add below**, or **Duplicate** its content and settings. You can duplicate individual blocks from their action menus too.
 
-Open **Publish readiness** below **Referenced Files** to review sample copy, missing content, CTA destinations, and image descriptions. Select an item to jump to its settings. The panel shows unsaved groups and the saved visibility. Push saved changes and check Netlify Deploys for the public deployment.
+Open **Publish readiness** below **Referenced Files** to review sample copy, missing content, CTA destinations, and image descriptions. Blocking issues appear first, grouped by section. Select an item to jump to its settings. The panel shows unsaved groups and the saved visibility. Push saved changes and check Netlify Deploys for the public deployment.
 
 Open **Pages → Work** to edit the `/work/` index. Its **Project listing** section displays published case studies. Each case study has a **Case study story** section that displays its title, summary, cover, and **Story content**.
 
@@ -138,11 +144,13 @@ Open **Pages** in the editor menu and choose **Add File**. Enter a title and che
 
 Use **Visibility** to find drafts or published documents in Pages, Blogs, and Case studies. Blogs and Case studies also have a **Category** filter. Use **Search** with either filter to narrow the results. Clear the filters to return to Tina’s standard file table and file actions.
 
-Open the saved page from **Pages** to edit it with a live preview. **Content visibility** starts as **Draft**. Choose **Published** after approval. Enable **Show in main navigation** to add the published page to the site header.
+Open the saved page from **Pages** to edit it with a live preview. **Content visibility** starts as **Draft**. Choose **Ready to publish** after approval and check Netlify for the deployment. Enable **Show in main navigation** to add the page to the site header after deployment.
 
 ## Edit case studies
 
-Open **Case studies** in the editor menu. In **Page settings**, edit the title, summary, story, author, date, and cover. Choose or add a **Case study category** and open **Search engine listing** to preview the search title, description, and URL. Set **Content visibility** to **Published** when the project is ready for a production build. The Case studies list shows the saved **Category** and **Status**.
+Open **Case studies** in the editor menu. In **Page settings**, edit the title, summary, story, author, date, and cover. Choose or add a **Case study category** and open **Search engine listing** to preview the search title, description, and URL. Set **Content visibility** to **Ready to publish** when the project is ready for a production build. The Case studies list shows the saved **Category** and **Status**.
+
+Use the three-dot menu beside a folder or in its breadcrumb to **Rename folder** or **Delete folder**. Enter a new folder name to review the case study URLs that will change. Copy any offered rules into `public/_redirects` before deploying the rename to Netlify. Deleting removes the folder and its contents, including nested folders, after you confirm.
 
 Open **Case study story → Layout** to set the content width and the desktop or mobile position of the story. Open **Typography** to set the text alignment for each device. **Show under Featured work** includes the published project in Featured work sections. The **Case study category** filter is available in **Featured work** and **Project listing**. In **Featured work → Layout**, choose **Grid** or **List** and set **Projects to show**. Grid offers separate column settings for desktop and mobile.
 
@@ -150,7 +158,7 @@ The example case study is a draft for trying the editor. Replace it with approve
 
 ## Edit blog posts
 
-Open **Blogs** in the main menu and choose **Add File**. Enter a title, summary, and post content. You can also add an author, date, cover image, and SEO overrides. Use **Page settings** to edit the author, choose or add a **Blog category**, and preview the **Search engine listing**. Save the post to make a new category available in the other blog category selectors. Set **Content visibility** to **Published** when the post is ready for the public build. Use the **Category** and **Status** columns in the Blogs list to review saved posts. Published posts appear at `/blog/<slug>/` and in date order on `/blog/`.
+Open **Blogs** in the main menu and choose **Add File**. Enter a title, summary, and post content. You can also add an author, date, cover image, and SEO overrides. Use **Page settings** to edit the author, choose or add a **Blog category**, and preview the **Search engine listing**. Save the post to make a new category available in the other blog category selectors. Set **Content visibility** to **Ready to publish** when the post is ready for the public build. Use the **Category** and **Status** columns in the Blogs list to review saved posts. Published posts appear at `/blog/<slug>/` and in date order on `/blog/`.
 
 The example blog post is a draft for trying the editor.
 
@@ -181,7 +189,16 @@ When connecting the GitHub repository to the intended Netlify project:
     npm run build
     npm run preview
 
-The build writes the public static site to `dist/`. The repository’s `netlify.toml` sets Node.js 24, `npm run build`, and `dist` for Git-connected Netlify deploys. Local editor tools and draft content are excluded. TinaCMS saves edits under src/content/ for review and commit through Git. Staff access to a hosted editor would need a hosted TinaCMS setup and a GitHub connection.
+The standard build writes the public static site to `dist/`. Local editor tools and draft content are excluded. The local TinaCMS editor saves edits under `src/content/` for review and commit through Git.
+
+### Enable online editing on Netlify
+
+1. In TinaCloud, connect the `company-portfolio` repository and add the deployed site's origin under **Configuration → Site URLs**. Use the origin without `/admin`. Create a read-only token for the branch being deployed.
+2. In the Netlify project, add `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN` as build environment variables. Use the project Client ID and read-only token from TinaCloud. Store the token as a secret in Netlify.
+3. Deploy the branch containing this configuration and `tina/tina-lock.json`. Netlify runs `npm run build:netlify`. With both variables set it generates the authenticated admin and preview routes alongside the public static pages. With neither set it builds the public static site.
+4. Open `/admin/index.html` on the deployed origin, sign in, and verify **Open saved preview** and a test draft save on the intended branch. Netlify supplies the branch for the deployment. Set `NEXT_PUBLIC_TINA_BRANCH` only if the editor should use a different branch.
+
+Keep using `npm run dev` for local editing. Pull changes committed by the online editor before editing the same content locally. [TinaCloud deployment setup](https://tina.io/docs/tinacloud/overview)
 
 For a production build, set `SITE_URL` to the final site origin. Netlify-hosted production builds use Netlify’s `URL` when `SITE_URL` is unset. For a manual production upload from PowerShell, set the origin before building:
 

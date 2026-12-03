@@ -1,0 +1,70 @@
+---
+import { getCollection, getEntry, render } from 'astro:content';
+import ArticleStory from '../components/ArticleStory.astro';
+import HomeSections from '../components/HomeSections.astro';
+import home from '../content/pages/home.json';
+import Layout from '../layouts/Layout.astro';
+import { articleDirectories, contentPath } from '../lib/editor-pages';
+import { defaultStorySections } from '../lib/page-sections';
+import { getPagePreview, getSavedArticle, getSiteSettings } from './data';
+import EditorArticle from './EditorArticle.astro';
+
+interface Props {
+  kind: 'home' | 'page' | 'project' | 'blog';
+  slug?: string;
+}
+
+const { kind, slug } = Astro.props;
+const hosted = import.meta.env.PROD;
+const collection = kind === 'project' || kind === 'blog' ? kind : undefined;
+const sitePage = !hosted && slug && kind === 'page' ? await getEntry('sitePages', slug) : undefined;
+const relativePath = slug ? slug + '.md' : undefined;
+const article = !hosted && relativePath && collection
+  ? (await getCollection(collection === 'project' ? 'projects' : 'blogs', ({ filePath }) =>
+    Boolean(filePath && contentPath(filePath) === articleDirectories[collection] + relativePath)))[0]
+  : undefined;
+
+// A just-saved draft can reach Tina's API before Astro's content collection indexes it.
+const document = kind === 'home' ? 'page' : kind === 'page' ? 'sitePage' : kind;
+const documentPath = kind === 'home' ? 'home.json' : kind === 'page' ? slug + '.json' : relativePath;
+const cloudPage = hosted && documentPath ? await getPagePreview({ document, relativePath: documentPath, group: 'template' })
+  .catch((error) => {
+    if (error instanceof Error && error.message.includes('Unable to find record')) return undefined;
+    throw error;
+  }) : undefined;
+const savedArticle = collection && relativePath ? (hosted ? cloudPage?.data[collection]
+  : !article ? await getSavedArticle(collection, relativePath) : undefined) : undefined;
+const cloudSettings = hosted ? (await getSiteSettings()).data.siteSettings : undefined;
+const cloudData = cloudPage?.data[document];
+const data = cloudData ?? article?.data ?? savedArticle ?? sitePage?.data ?? home;
+const Content = article && (await render(article)).Content;
+const index = collection === 'project' ? { href: '/work/', label: 'All work' } : undefined;
+const missing = kind !== 'home' && !cloudData && !sitePage && !article && !savedArticle;
+if (missing) Astro.response.status = 404;
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<Layout page={missing ? { title: 'Page not found' } : data} includeSiteName={kind !== 'home'} savedPreview
+  settings={cloudSettings} header={cloudPage?.data.headerGroup} footer={cloudPage?.data.footerGroup}>
+  <main data-standalone-preview>
+    {missing && <div class="section"><h1>Page not found</h1></div>}
+    {article && collection && Content && (
+      <HomeSections data={{ ...article.data, sections: article.data.sections ?? defaultStorySections }} showTitle>
+        <ArticleStory entry={article.data} collection={collection} index={index} slot="story">
+          <Content />
+        </ArticleStory>
+      </HomeSections>
+    )}
+    {savedArticle && collection && <EditorArticle entry={savedArticle} kind={collection} preview={false} />}
+    {!missing && !collection && <HomeSections data={data} showTitle={Boolean(sitePage)} />}
+  </main>
+</Layout>
+
+<script>
+  const updates = new BroadcastChannel('dalayon-content-saved');
+  updates.addEventListener('message', (event) => { if (event.data === 'refresh') window.location.reload(); });
+</script>
+
+<style is:global>
+  :root:has([data-standalone-preview]) astro-dev-toolbar { display: none; }
+</style>

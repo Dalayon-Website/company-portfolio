@@ -1,0 +1,17 @@
+import { defineMiddleware } from 'astro:middleware';
+import { canPreview, previewCookie } from './cloud-preview-auth';
+
+export const onRequest = defineMiddleware(async ({ url, cookies }, next) => {
+  if (!/^\/(?:_cms|tina-island)(?:\/|$)/.test(url.pathname) || url.pathname === '/_cms/session') return next();
+  const headers = new Headers({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+  const token = cookies.get(previewCookie)?.value;
+  if (!token || !await canPreview(`Bearer ${token}`)) {
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    return new Response('<p data-dalayon-preview-sign-in>Sign in to TinaCMS to view this preview.</p><a href="/admin/index.html" target="_top">Open TinaCMS</a>', { status: 401, headers });
+  }
+  const response = await next();
+  const privateHeaders = new Headers(response.headers);
+  headers.forEach((value, key) => privateHeaders.set(key, value));
+  privateHeaders.set('Content-Security-Policy', "frame-ancestors 'self'");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: privateHeaders });
+});

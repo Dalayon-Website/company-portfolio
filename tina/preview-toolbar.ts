@@ -1,7 +1,10 @@
 import type { TinaCMS } from 'tinacms';
+import { editorTemplateUrl } from './editor-pages';
+import { createMobileEditorViews, getMobileEditorView, mobileEditorStyles } from './mobile-editor-views';
 import { canReplayPreviewEdit, isPreviewSaving, replayPreviewEdit, watchPreviewHistory } from './preview-history';
 import { installPreviewSaveFeedback, previewSaveStyles } from './preview-save';
 import { attachPreviewInspector } from './preview-inspector';
+import { labelRichTextFields } from './rich-copy';
 import { outlineItemLabel } from './section-outline';
 import { outlineStyles } from './section-outline-styles';
 
@@ -130,30 +133,9 @@ body:has([data-dalayon-preview-viewport]) .dalayon-editor-form ~ .h-16 {
   }
 }
 
-@media (max-width: 959px) {
+@media (min-width: 740px) and (max-width: 959px) {
   body:has([data-testid="resize-handle"]:not(.opacity-0)):has(.dalayon-editor-form ~ .h-16)
-    [data-dalayon-preview-viewport] > [data-dalayon-preview-toolbar] { padding-inline-end: 132px; }
-}
-
-@media (max-width: 650px) {
-  body:has([data-testid="resize-handle"].opacity-0)
-    [data-dalayon-preview-viewport] > [data-dalayon-preview-toolbar] { padding-inline-start: 52px; }
-}
-
-@media (max-width: 450px) {
-  body:has([data-dalayon-preview-viewport]) :has(> [data-testid="resize-handle"]) > div:has(.dalayon-editor-form) {
-    padding-block-start: 42px;
-
-    & button[aria-label="Hide editing panel"] {
-      position: absolute;
-      inset: 5px auto auto 0;
-      display: grid;
-      place-items: center;
-      inline-size: 42px;
-      block-size: 32px;
-    }
-  }
-  body:has([data-dalayon-preview-viewport]) .dalayon-editor-form ~ .h-16 { background: #f8f9fc; }
+    [data-dalayon-preview-viewport] > [data-dalayon-preview-toolbar] { padding-inline-end: 156px; }
 }
 
 body:has([data-dalayon-preview-viewport]) :has(> button[aria-label="Open navigation menu"]) > svg {
@@ -272,7 +254,7 @@ body:has([data-dalayon-preview-viewport]) :has(> a[href^="https://tina.io/docs/r
 [data-dalayon-preview-modes] { flex-wrap: wrap; }
 [data-dalayon-preview-modes] { min-inline-size: 0; justify-content: center; }
 
-[data-dalayon-preview-toolbar] button {
+[data-dalayon-preview-toolbar] :is(button, [data-dalayon-preview-link]) {
   min-block-size: 27px;
   padding: 2px 10px;
   border: 0;
@@ -299,10 +281,22 @@ body:has([data-dalayon-preview-viewport]) :has(> a[href^="https://tina.io/docs/r
   background: #fff;
 }
 
-[data-dalayon-preview-toolbar] button:enabled:hover { background: #eef3fa; }
+[data-dalayon-preview-toolbar] :is(button:enabled, [data-dalayon-preview-link]):hover { background: #eef3fa; }
 [data-dalayon-preview-toolbar] button:disabled { color: #9aa2b3; cursor: default; }
 [data-dalayon-preview-toolbar] button[aria-pressed="true"] { background: #e4effe; color: #244f8f; }
-[data-dalayon-preview-toolbar] button:focus-visible { outline: 2px solid #244f8f; outline-offset: 1px; }
+[data-dalayon-preview-toolbar] :is(button, [data-dalayon-preview-link]):focus-visible { outline: 2px solid #244f8f; outline-offset: 1px; }
+
+[data-dalayon-preview-toolbar] [data-dalayon-preview-link] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 33px;
+  border: 1px solid #d8dce5;
+  border-radius: 6px;
+  background: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+}
 `;
 
 let initialized = false;
@@ -314,8 +308,9 @@ export function installPreviewToolbar(cms: TinaCMS) {
   initialized = true;
 
   const styles = document.createElement('style');
-  styles.textContent = viewportStyles + previewSaveStyles + outlineStyles;
+  styles.textContent = viewportStyles + previewSaveStyles + outlineStyles + mobileEditorStyles;
   document.head.append(styles);
+  labelRichTextFields(root);
 
   const toolbar = document.createElement('div');
   toolbar.dataset.dalayonPreviewToolbar = '';
@@ -340,6 +335,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
   let detachPreview: (() => void) | undefined;
   let stopPageTransition: (() => void) | undefined;
   let closeLinkPreview: (() => void) | undefined;
+  const mobileViews = createMobileEditorViews(updateInspector);
   const buttons = previewModes.map((preset) => {
     const { value, label, width } = preset;
     const button = document.createElement('button');
@@ -368,6 +364,21 @@ export function installPreviewToolbar(cms: TinaCMS) {
     history.append(button);
     return { value, button };
   });
+
+  const previewLink = document.createElement('a');
+  previewLink.dataset.dalayonPreviewLink = '';
+  previewLink.target = '_blank';
+  previewLink.rel = 'noopener';
+  previewLink.setAttribute('aria-label', 'Open saved preview in a new tab');
+  previewLink.innerHTML = iconSvg('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Zm13 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z');
+  previewLink.append('Open saved preview');
+  toolbar.append(previewLink);
+
+  function updatePreviewLink() {
+    previewLink.href = editorTemplateUrl(window.location.hash) + '?standalone';
+    mobileViews.syncPage();
+  }
+
   const saveFeedback = installPreviewSaveFeedback(cms, toolbar);
   watchPreviewHistory(() => {
     for (const { value, button } of historyButtons) button.disabled = !canReplayPreviewEdit(value);
@@ -390,6 +401,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
   function updateInspector() {
     inspectorButton.setAttribute('aria-pressed', String(inspecting));
     inspectorButton.title = (inspecting ? 'Turn inspector off' : 'Turn inspector on') + ' (Ctrl+Shift+I)';
+    frame?.contentDocument?.documentElement.toggleAttribute('data-dalayon-mobile-preview', getMobileEditorView() === 'preview');
     inspector?.update();
   }
 
@@ -431,7 +443,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
     bar.dataset.dalayonPreviewToolbar = '';
     const back = document.createElement('button');
     back.type = 'button';
-    back.textContent = 'Back to editing';
+    back.textContent = getMobileEditorView() === 'preview' ? 'Back to preview' : 'Back to editing';
     const address = document.createElement('input');
     address.dataset.dalayonLinkAddress = '';
     address.readOnly = true;
@@ -460,7 +472,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
     back.addEventListener('click', () => {
       closeLinkPreview?.();
       if (link.isConnected) link.focus({ preventScroll: true });
-      else inspectorButton.focus();
+      else (getMobileEditorView() === 'preview' ? previewLink : inspectorButton).focus();
     });
 
     // Keep the live Tina iframe mounted so the sidebar retains its forms and unsaved edits.
@@ -470,15 +482,15 @@ export function installPreviewToolbar(cms: TinaCMS) {
   }
 
   function attachFrame() {
+    updatePreviewLink();
     detachPreview?.();
     inspector = undefined;
     const doc = frame?.contentDocument;
     if (doc) {
       const currentInspector = attachPreviewInspector(
         doc,
-        () => inspecting,
+        () => inspecting && getMobileEditorView() !== 'preview',
         () => cms.state.sidebarDisplayState === 'open',
-        () => cms.state.forms.some(({ tinaForm }) => tinaForm.dirty),
         openLinkPreview,
       );
       inspector = currentInspector;
@@ -528,7 +540,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
       frame?.removeEventListener('load', attachFrame);
       frame = nextFrame;
       frame?.addEventListener('load', attachFrame);
-      stopPageTransition = frame ? watchPageTransition(frame) : undefined;
+      stopPageTransition = frame ? watchPageTransition(frame, updatePreviewLink) : undefined;
       attachFrame();
     }
     if (host !== nextHost) {
@@ -539,6 +551,7 @@ export function installPreviewToolbar(cms: TinaCMS) {
     // Leave Tina's iframe in place so changing its size preserves the live editing connection.
     if (!host) toolbar.remove();
     else if (toolbar.parentElement !== host) host.prepend(toolbar);
+    mobileViews.mount(host);
     updateMode();
   }
 
@@ -550,13 +563,15 @@ export function installPreviewToolbar(cms: TinaCMS) {
   window.addEventListener('hashchange', () => {
     closeLinkPreview?.();
     saveFeedback.reset();
+    updatePreviewLink();
   });
+  updatePreviewLink();
   updateInspector();
   observer.observe(root, { childList: true, subtree: true });
   mountToolbar();
 }
 
-function watchPageTransition(frame: HTMLIFrameElement) {
+function watchPageTransition(frame: HTMLIFrameElement, onSourceChange: () => void) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let displayedPage = previewPageUrl(frame.contentDocument?.URL);
   let reveal: Animation | undefined;
@@ -568,6 +583,8 @@ function watchPageTransition(frame: HTMLIFrameElement) {
   }
 
   const changes = new MutationObserver(() => {
+    // Tina can change the editor URL through browser history without a hashchange event.
+    onSourceChange();
     const nextPage = previewPageUrl(frame.src);
     const currentPage = previewPageUrl(frame.contentDocument?.URL) ?? displayedPage;
     // Start only for a page change. Saves and refreshes can load the same URL again.
@@ -615,7 +632,11 @@ function iconButton(label: string, icon: string) {
   const button = document.createElement('button');
   button.type = 'button';
   button.setAttribute('aria-label', label);
-  button.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}" /></svg>`;
+  button.innerHTML = iconSvg(icon);
   return button;
+}
+
+function iconSvg(path: string) {
+  return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}" /></svg>`;
 }

@@ -6,7 +6,6 @@ export function attachPreviewInspector(
   doc: Document,
   isEnabled: () => boolean,
   sidebarOpen: () => boolean,
-  hasUnsavedChanges: () => boolean,
   openLinkPreview: (link: HTMLAnchorElement) => void,
 ) {
   const preview = doc.defaultView;
@@ -44,7 +43,7 @@ export function attachPreviewInspector(
       if (request.signal.aborted) return;
       const page = editorPageForPath(pages, link.pathname);
       if (page) {
-        navigateEditorPage(page, hasUnsavedChanges());
+        navigateEditorPage(page);
         return;
       }
     }

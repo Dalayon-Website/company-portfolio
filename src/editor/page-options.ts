@@ -6,13 +6,23 @@ import { getProjects, projectPath } from '../lib/projects';
 import { hasTemplateContent } from '../lib/publish-readiness';
 import { getSitePages } from '../lib/site-pages';
 import { siteSettings } from '../lib/site-settings';
+import { getCloudPageOptions } from './cloud-page-options';
 
 export const prerender = false;
 
 export const GET: APIRoute = async ({ url }) => {
   const categoryOptions = url.searchParams.get('view') === 'article-categories';
+  const collection = url.searchParams.get('collection');
   const headers = { 'Cache-Control': 'no-store' };
-  const [pages, projects, posts] = await Promise.all([categoryOptions ? [] : getSitePages(), getProjects(true), getBlogPosts(true)]);
+  if (collection !== null && collection !== 'sitePage' && collection !== 'project' && collection !== 'blog') {
+    return new Response(null, { status: 400, headers });
+  }
+  if (import.meta.env.PROD) return Response.json(await getCloudPageOptions(collection, categoryOptions), { headers });
+  const [pages, projects, posts] = await Promise.all([
+    !categoryOptions && (!collection || collection === 'sitePage') ? getSitePages() : [],
+    categoryOptions || !collection || collection === 'project' ? getProjects(true) : [],
+    categoryOptions || !collection || collection === 'blog' ? getBlogPosts(true) : [],
+  ]);
   if (categoryOptions) {
     return Response.json({
       categories: { blog: posts.map(({ data }) => data.category), project: projects.map(({ data }) => data.category) },
@@ -20,7 +30,7 @@ export const GET: APIRoute = async ({ url }) => {
     } satisfies EditorArticleCategories, { headers });
   }
   const entries: (Omit<EditorPage, 'path' | 'url'> & { path?: string })[] = [
-    { name: 'Home', path: homeDocument, publishedUrl: '/' },
+    ...(!collection ? [{ name: 'Home', path: homeDocument, publishedUrl: '/' }] : []),
     ...pages.map((page) => ({
       name: page.data.title,
       path: 'src/content/site-pages/' + page.id + '.json',

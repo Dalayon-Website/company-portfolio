@@ -5,6 +5,7 @@ import { getAutomaticHeaderLinks, internalLinkPath, type SiteLink } from '../src
 import { blockIcon, OutlineIcon, sectionIcon, type OutlineIconName } from './outline-icons';
 import { sectionPickerDetails, startingLayout } from './section-picker';
 import { SectionPickerSketch } from './section-picker-preview';
+import { getMobileEditorView } from './mobile-editor-views';
 
 type Group = { label: string; form?: Form; selectedPath?: string; selectGroup?: () => void };
 type SelectField = (form: Form, path?: string) => void;
@@ -66,6 +67,18 @@ function blockLabel(field: AnyField, index: number, block: Item) {
   if (field.templates) return text(block.heading) || text(block.label) || field.templates[block._template ?? '']?.label || 'Block ' + (index + 1);
   if (field.name === 'slides') return text(block.heading) || text(block.alt) || 'Slide ' + (index + 1);
   return text(block.label) || text(block.heading) || text(block.question) || text(block.text) || text(block.caption) || text(block.alt) || blockKind(field.name) + ' ' + (index + 1);
+}
+
+function sectionSummary(section: Item) {
+  return section._template === 'text' && Array.isArray(section.blocks)
+    ? text(items(section.blocks).find((block) => block?._template === 'heading' && !block?.hidden)?.heading)
+    : text(section.heading) || text(section.text);
+}
+
+function useOutlineValues(form?: Form) {
+  const subscribe = useCallback((refresh: () => void) => form
+    ? form.subscribe(refresh, { values: true, dirty: true }) : () => {}, [form]);
+  return useSyncExternalStore(subscribe, () => form?.values);
 }
 
 export function outlineItem(form: Form, path: string) {
@@ -547,9 +560,7 @@ function SectionRow({ section, template, index, count, form, select, drag, publi
   const id = useId();
   const path = 'sections.' + index;
   const title = template?.label ?? 'Section ' + (index + 1);
-  const summary = section._template === 'text' && Array.isArray(section.blocks)
-    ? text(items(section.blocks).find((block) => block?._template === 'heading' && !block?.hidden)?.heading)
-    : text(section.heading) || text(section.text);
+  const summary = sectionSummary(section);
   const lists = template?.fields.filter((field) => field.type === 'object' && field.list && showSectionField(section, field.name)) ?? [];
   const [open, setOpen] = useDisclosureState(disclosures, form.id + ':' + path, false);
   useEffect(() => {
@@ -582,10 +593,7 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
 }) {
   const { form, label, selectedPath, selectGroup } = group;
   const insertSection = useRef<InsertSection | null>(null);
-  const subscribe = useCallback((refresh: () => void) => form
-    ? form.subscribe(refresh, { values: true, dirty: true })
-    : () => {}, [form]);
-  const values = useSyncExternalStore(subscribe, () => form?.values);
+  const values = useOutlineValues(form);
   const sections = items(values?.sections);
   const field = form?.fields.find(({ name }) => name === 'sections');
   const templates: Record<string, SectionTemplate> = field?.templates ?? {};
@@ -644,14 +652,98 @@ function GroupOutline({ group, active, select, drag, publishedPaths, automaticHe
   );
 }
 
+function OutlineSearchGroup({ group, terms, select }: { group: Group; terms: string[]; select: SelectField }) {
+  const { form, label } = group;
+  const values = useOutlineValues(form);
+  if (!form) return null;
+  const templates: Record<string, SectionTemplate> = form.fields.find(({ name }) => name === 'sections')?.templates ?? {};
+  const matches: { path: string; name: string; detail: string; icon: OutlineIconName }[] = [];
+
+  function addMatch(path: string, name: string, icon: OutlineIconName, parents: string[], description = '') {
+    const ownText = [name, description].join(' ').toLowerCase();
+    const context = parents.join(' / ');
+    const searchable = `${ownText} ${label} ${context}`.toLowerCase();
+    if (terms.some((term) => ownText.includes(term)) && terms.every((term) => searchable.includes(term))) {
+      matches.push({ path, name, icon, detail: context || (description !== name ? description : '') });
+    }
+  }
+
+  function findBlocks(parent: Item, parentPath: string, fields: AnyField[], parents: string[]) {
+    for (const field of fields) {
+      if (field.type !== 'object' || !field.list || !showSectionField(parent, field.name)) continue;
+      items(parent[field.name]).forEach((block, index) => {
+        if (!block) return;
+        const path = `${parentPath}.${field.name}.${index}`;
+        const name = blockLabel(field, index, block);
+        addMatch(path, name, blockIcon(block._template ?? field.name), parents, blockKind(field.name));
+        const template = field.templates?.[block._template ?? ''];
+        if (template) findBlocks(block, path, template.fields, [...parents, name]);
+      });
+    }
+  }
+
+  items(values?.sections).forEach((section, index) => {
+    if (!section) return;
+    const template = templates[section._template ?? ''];
+    if (!template) return;
+    const path = `sections.${index}`;
+    const name = template.label ?? `Section ${index + 1}`;
+    addMatch(path, name, sectionIcon(section._template), [], sectionSummary(section));
+    findBlocks(section, path, template.fields, [name]);
+  });
+
+  if (!matches.length) return null;
+  return (
+    <section className="dalayon-outline-search-group">
+      <h3>{label}</h3>
+      <ul>
+        {matches.map(({ path, name, detail, icon }) => (
+          <li key={path}>
+            <button type="button" onClick={() => select(form, path)}>
+              <OutlineIcon name={icon} />
+              <span>{name}{detail && <small>{detail}</small>}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function SectionOutline({ groups, activeFormId, select, publishedPaths, automaticHeaderLinks, disclosures }: {
   groups: Group[]; activeFormId: string | null; select: SelectField; publishedPaths?: PublishedPaths;
   automaticHeaderLinks: readonly SiteLink[]; disclosures: Map<string, boolean>;
 }) {
   const drag = useRef<Location | null>(null);
+  const [query, setQuery] = useState('');
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
+  const resultId = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   return (
     <nav className="dalayon-outline" aria-label="Page outline">
-      {groups.map((group) => (
+      <div className="dalayon-outline-search">
+        <input ref={search} type="search" aria-label="Find a section" placeholder="Find a section"
+          aria-controls={searching ? resultId : undefined} value={query} onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && query) { event.preventDefault(); setQuery(''); }
+            if (event.key === 'Enter' && searching) {
+              event.preventDefault();
+              results.current?.querySelector('button')?.click();
+            }
+          }} />
+      </div>
+      {searching ? <>
+        <div className="dalayon-outline-search-results" id={resultId} ref={results}>
+          {groups.map((group) => <OutlineSearchGroup key={group.label} group={group} terms={terms} select={(form, path) => {
+            if (!getMobileEditorView()) search.current?.focus({ preventScroll: true });
+            setQuery('');
+            select(form, path);
+          }} />)}
+        </div>
+        <p className="dalayon-outline-empty dalayon-outline-no-matches" role="status">No matching sections or blocks.</p>
+      </> : groups.map((group) => (
         <GroupOutline key={group.label} group={group} active={!!group.form && group.form.id === activeFormId}
           select={select} drag={drag} publishedPaths={publishedPaths} automaticHeaderLinks={automaticHeaderLinks} disclosures={disclosures} />
       ))}

@@ -34,21 +34,42 @@ function syncRoute() {
   notify();
 }
 
-// Plate assigns editor IDs and initializes unset rich-text fields when a settings panel opens.
+function isEmptyRichTextRoot(value: unknown) {
+  if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'root' ||
+    !('children' in value) || !Array.isArray(value.children)) return false;
+  if (value.children.length === 0) return true;
+  if (value.children.length !== 1) return false;
+
+  const [paragraph] = value.children;
+  if (paragraph?.type !== 'p' || !Array.isArray(paragraph.children) || paragraph.children.length !== 1) return false;
+  const [text] = paragraph.children;
+  return text?.text === '' && (text.type === undefined || text.type === 'text') &&
+    Object.keys(paragraph).every((key) => key === 'type' || key === 'children' || key === 'id') &&
+    Object.keys(text).every((key) => key === 'type' || key === 'text' || key === 'id');
+}
+
 function normalizeRichText(this: { type?: unknown; children?: unknown }, key: string, value: unknown) {
   if (key === 'id' && typeof this.type === 'string' && Array.isArray(this.children)) return undefined;
-  if (value && typeof value === 'object' && 'type' in value && value.type === 'root' &&
-    'children' in value && Array.isArray(value.children) && value.children.length === 1) {
-    const paragraph = value.children[0];
-    if (paragraph?.type === 'p' && Array.isArray(paragraph.children) && paragraph.children.length === 1 &&
-      paragraph.children[0]?.type === 'text' && paragraph.children[0].text === '') return undefined;
-  }
-  return value;
+  return isEmptyRichTextRoot(value) ? undefined : value;
 }
 
 export function sameEditorValue(before: unknown, after: unknown) {
   if (before === after) return true;
   return JSON.stringify(before, normalizeRichText) === JSON.stringify(after, normalizeRichText);
+}
+
+function keepBlankRichTextPristine(form: Form) {
+  const { finalForm } = form;
+  const change = finalForm.change;
+  finalForm.change = (name, value) => {
+    if (isEmptyRichTextRoot(value)) {
+      const field = finalForm.getFieldState(name);
+      // Plate can emit an empty paragraph on mount. Keep the saved representation of a blank field.
+      if (field && (field.value == null || field.value === '' || isEmptyRichTextRoot(field.value))) return;
+      if (field && isEmptyRichTextRoot(field.initial)) value = field.initial;
+    }
+    change(name, value);
+  };
 }
 
 function textField(name: string, active: unknown) {
@@ -62,6 +83,7 @@ function textField(name: string, active: unknown) {
 
 export function trackPreviewEdits(form: Form) {
   if (typeof window === 'undefined' || !window.location.hash.startsWith('#/~/')) return form;
+  keepBlankRichTextPristine(form);
   syncRoute();
   const formId = String(form.id);
   forms.get(formId)?.unsubscribe();

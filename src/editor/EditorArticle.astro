@@ -10,9 +10,10 @@ import type { EditorBlogData, EditorProjectData } from './data';
 interface Props {
   entry: EditorProjectData | EditorBlogData;
   kind: 'project' | 'blog';
+  preview?: boolean;
 }
 
-const { entry, kind } = Astro.props;
+const { entry, kind, preview = true } = Astro.props;
 const isProject = kind === 'project';
 const index = isProject ? { href: '/work/', label: 'All work' } : undefined;
 const hasBody = Boolean(copyText(entry.body)) || hasNonTextContent(entry.body);
@@ -24,9 +25,9 @@ function hasNonTextContent(value: unknown): boolean {
 }
 ---
 
-<HomeSections data={{ ...entry, sections: entry.sections ?? defaultStorySections }} showTitle preview>
+<HomeSections data={{ ...entry, sections: entry.sections ?? defaultStorySections }} showTitle preview={preview}>
   <ArticleStory entry={entry} collection={kind} index={index} slot="story">
     {hasBody ? <TinaMarkdown content={entry.body} />
-      : <SectionPlaceholder message={isProject ? 'Add the case study story.' : 'Add the blog post content.'} />}
+      : preview && <SectionPlaceholder message={isProject ? 'Add the case study story.' : 'Add the blog post content.'} />}
   </ArticleStory>
 </HomeSections>

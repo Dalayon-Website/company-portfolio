@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { FieldDescription, Input, type FieldRenderProps, type Form, type TinaField } from 'tinacms';
+import { FieldDescription, Input, type FieldRenderProps, type TinaField } from 'tinacms';
 import { allArticleCategories, articleCategoryKey, articleCategoryOptions, cleanArticleCategory, isArticleCategoryRemoved,
   uncategorizedArticle } from '../src/lib/article-categories';
 import type { ArticleCollection } from '../src/lib/editor-pages';
@@ -7,7 +7,6 @@ import { navigateEditorPage, useEditorArticleCategories } from './editor-pages';
 
 type CategoryFieldProps = {
   field: Pick<TinaField, 'label' | 'description'>;
-  tinaForm?: Form;
   input: Pick<FieldRenderProps<string>['input'], 'name' | 'onChange'> & {
     value?: string | null;
     onFocus(): void;
@@ -15,7 +14,7 @@ type CategoryFieldProps = {
   };
 };
 
-function ArticleCategoryPicker({ field, input, tinaForm, collection, filter }: CategoryFieldProps & { collection: ArticleCollection; filter: boolean }) {
+function ArticleCategoryPicker({ field, input, collection, filter }: CategoryFieldProps & { collection: ArticleCollection; filter: boolean }) {
   const data = useEditorArticleCategories();
   const id = useId();
   const [adding, setAdding] = useState(false);
@@ -89,7 +88,7 @@ function ArticleCategoryPicker({ field, input, tinaForm, collection, filter }: C
         ) : (
           <div className="flex flex-wrap gap-3 text-sm font-semibold text-blue-600">
             <button type="button" onClick={() => setAdding(true)}>Add category</button>
-            <button type="button" onClick={() => navigateEditorPage({ url: '/_cms/settings' }, tinaForm?.finalForm.getState().dirty === true)}>
+            <button type="button" onClick={() => navigateEditorPage({ url: '/_cms/settings' })}>
               Manage categories
             </button>
           </div>

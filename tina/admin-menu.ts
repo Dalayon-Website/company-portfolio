@@ -1,5 +1,9 @@
 import { createCollectionListUpdater } from './collection-list';
+import { installCreateDocumentStyles } from './create-document-layout';
 import { navigateEditorPage } from './editor-pages';
+import { protectEditorNavigation } from './editor-navigation';
+import { installMediaAccessibility } from './media-accessibility';
+import { installCollectionListStyles } from './collection-list-styles';
 import type { TinaCMS } from 'tinacms';
 
 const menuGroups = [
@@ -21,10 +25,12 @@ let menuObserver: MutationObserver | undefined;
 let menuEvents: AbortController | undefined;
 const searchableCollections = new Set(['sitePage', 'project', 'blog']);
 
-function updateCollectionSearch(root: HTMLElement) {
-  const collection = window.location.hash.match(/^#\/collections\/([^/?#]+)/)?.[1];
+function updateCollectionRoute(root: HTMLElement) {
+  const hash = window.location.hash;
+  const collection = hash.match(/^#\/collections\/([^/?#]+)/)?.[1];
   const allowed = searchableCollections.has(collection ?? '');
   root.toggleAttribute('data-dalayon-collection-search', allowed);
+  root.toggleAttribute('data-dalayon-create-document', /^#\/collections\/new\/(?:sitePage|project|blog)(?:\/|$)/.test(hash));
   if (allowed) root.querySelector('form input[name="search"][placeholder="Search..."]')?.setAttribute('aria-label', 'Search documents');
 }
 
@@ -36,9 +42,9 @@ function scopeCollectionSearch(root: HTMLElement) {
     style.setAttribute('data-dalayon-collection-search-styles', '');
     style.textContent = '#root:not([data-dalayon-collection-search]) form:has(input[name="search"][placeholder="Search..."]) { display: none; }';
     document.head.append(style);
-    window.addEventListener('hashchange', () => updateCollectionSearch(root));
+    window.addEventListener('hashchange', () => updateCollectionRoute(root));
   }
-  updateCollectionSearch(root);
+  updateCollectionRoute(root);
 }
 
 function groupCollections(list: HTMLUListElement) {
@@ -94,23 +100,29 @@ export function organizeAdminMenu(cms: TinaCMS) {
   const root = document.getElementById('root');
   if (!root) return;
   scopeCollectionSearch(root);
+  installCreateDocumentStyles();
+  installCollectionListStyles();
   const updateCollectionList = createCollectionListUpdater(root, cms);
 
   menuEvents?.abort();
   menuEvents = new AbortController();
+  const syncLocation = protectEditorNavigation(root, cms, menuEvents.signal);
+  const updateMedia = installMediaAccessibility(root, menuEvents.signal);
   root.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-dalayon-editor-collection]');
     const url = link && editorRoutes.get(link.dataset.dalayonEditorCollection ?? '');
     if (!url) return;
     event.preventDefault();
-    navigateEditorPage({ url }, cms.state?.forms.some(({ tinaForm }) => tinaForm.dirty) ?? false);
+    navigateEditorPage({ url });
   }, { capture: true, signal: menuEvents.signal });
 
   menuObserver?.disconnect();
   menuObserver = new MutationObserver((changes) => {
-    updateCollectionSearch(root);
+    syncLocation();
+    updateCollectionRoute(root);
     updateCollectionList();
+    updateMedia();
     if (changes.some(({ addedNodes }) => Array.from(addedNodes).some(node =>
       node instanceof Element && (node.matches(groupLinks) || node.querySelector(groupLinks))))) {
       groupMenus(root);

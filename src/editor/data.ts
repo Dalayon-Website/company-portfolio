@@ -1,5 +1,6 @@
 import { requestWithMetadata } from '@tinacms/astro/data';
 import client from '../../tina/__generated__/client';
+import { articleDirectories, type ArticleCollection } from '../lib/editor-pages';
 import {
   BlogPartsFragmentDoc, FooterGroupPartsFragmentDoc, HeaderGroupPartsFragmentDoc, PagePartsFragmentDoc,
   ProjectPartsFragmentDoc, SitePagePartsFragmentDoc,
@@ -50,6 +51,18 @@ export function getPagePreview<T extends TemplateDocument>({ document, relativeP
 
 export const getSiteSettings = () =>
   requestWithMetadata(client.queries.siteSettings({ relativePath: 'site.json' }), primaryForm);
+
+export async function getSavedArticle(kind: ArticleCollection, relativePath: string) {
+  try {
+    if (kind === 'project') return (await client.queries.project({ relativePath })).data.project;
+    return (await client.queries.blog({ relativePath })).data.blog;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Unable to find record ' + articleDirectories[kind] + relativePath)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 export type EditorProjectData = TemplateDocuments['project'];
 export type EditorBlogData = TemplateDocuments['blog'];

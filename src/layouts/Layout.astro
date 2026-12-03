@@ -8,6 +8,7 @@ import SiteChrome from '../components/SiteChrome.astro';
 import { sectionImagePath } from '../lib/section-media';
 import { getPageMetadata, type SeoPage } from '../lib/seo';
 import { getSiteName, siteSettings, type SiteSettings } from '../lib/site-settings';
+import type { LayoutGroup } from '../lib/layout-groups';
 
 interface Props {
   page: SeoPage;
@@ -15,14 +16,18 @@ interface Props {
   settings?: SiteSettings;
   showSiteChrome?: boolean;
   preview?: boolean;
+  savedPreview?: boolean;
+  header?: LayoutGroup;
+  footer?: LayoutGroup;
 }
 
-const { page, includeSiteName = false, settings = siteSettings, showSiteChrome = true, preview = false } = Astro.props;
+const { page, includeSiteName = false, settings = siteSettings, showSiteChrome = true, preview = false,
+  savedPreview = false, header, footer } = Astro.props;
 const favicon = sectionImagePath(settings.brand?.favicon);
 const siteName = getSiteName(settings);
 const fallbackTitle = includeSiteName ? `${page.title} | ${siteName}` : page.title;
 const { title, description, imagePath } = getPageMetadata(page, fallbackTitle, settings.seo);
-const canonical = !preview && Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+const canonical = !preview && !savedPreview && Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href : undefined;
 ---
 
@@ -44,17 +49,32 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
     {favicon && <link rel="icon" href={favicon} />}
     {preview && <script is:inline type="module" src={announcementScript}></script>}
     {preview && <script is:inline type="module" src={heroScreenHeightScript}></script>}
+    {preview && <style is:inline>:root[data-dalayon-mobile-preview] astro-dev-toolbar { display: none; }</style>}
     <script>
-      if (import.meta.hot) {
-        const editorFrame = window.parent !== window && document.documentElement.hasAttribute('data-editor-preview');
-        let latestTinaUpdate: MessageEvent | undefined;
-        if (editorFrame) {
-          window.addEventListener('message', (event) => {
-            if (event.isTrusted && event.origin === window.location.origin && event.source === window.parent &&
-              event.data?.type === 'updateData' && typeof event.data.id === 'string') latestTinaUpdate = event;
-          });
-        }
+      const editorFrame = window.parent !== window && document.documentElement.hasAttribute('data-editor-preview');
+      let latestTinaUpdate: MessageEvent | undefined;
+      if (editorFrame) {
+        const recentUpdates = new Map<string, { snapshot: string; receivedAt: number }>();
+        const duplicateWindowMs = 300; // Tina's bridge debounce interval.
+        window.addEventListener('message', (event) => {
+          if (!event.isTrusted || event.origin !== window.location.origin || event.source !== window.parent ||
+            event.data?.type !== 'updateData' || typeof event.data.id !== 'string') return;
 
+          const { id, data } = event.data;
+          const snapshot = JSON.stringify(data ?? {});
+          const receivedAt = performance.now();
+          const previous = recentUpdates.get(id);
+          // The first message acknowledges the form. A repeat would render every island again.
+          if (previous?.snapshot === snapshot && receivedAt - previous.receivedAt < duplicateWindowMs) {
+            event.stopImmediatePropagation();
+            return;
+          }
+          recentUpdates.set(id, { snapshot, receivedAt });
+          latestTinaUpdate = event;
+        }, { capture: true });
+      }
+
+      if (import.meta.hot) {
         import.meta.hot.on('dalayon:content-updated', (update?: { refreshPreview?: boolean }) => {
           if (!editorFrame) {
             window.location.reload();
@@ -86,6 +106,6 @@ const socialImage = canonical && imagePath ? new URL(imagePath, canonical).href 
     </script>
   </head>
   <body>
-    {showSiteChrome ? <SiteChrome settings={settings} preview={preview}><slot /></SiteChrome> : <slot />}
+    {showSiteChrome ? <SiteChrome settings={settings} preview={preview} header={header} footer={footer}><slot /></SiteChrome> : <slot />}
   </body>
 </html>

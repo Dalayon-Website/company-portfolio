@@ -1,0 +1,242 @@
+import type { TinaAdminApi, TinaCMS } from 'tinacms';
+import { projectFolderSlug, type ProjectFolderUrl } from '../src/lib/editor-pages';
+import { actionButton, createCollectionActionDialog } from './collection-actions';
+
+const route = '#/collections/project/~';
+const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
+const folderRoute = (path: string) => path ? route + '/' + path.split('/').map(encodeURIComponent).join('/') : route;
+
+async function requestFolder(path: string, fields: { action: 'list' | 'inspect' | 'rename' | 'delete'; name?: string; expectedFiles?: number; includeUrls?: boolean }) {
+  const response = await fetch('/_cms/project-folders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, ...fields }),
+  });
+  const result: { files?: number; folders?: string[]; path?: string; urls?: ProjectFolderUrl[]; error?: string } = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not reach the local folder controls. Try again.');
+  return result;
+}
+
+async function showRenameImpact(path: string, input: HTMLInputElement, parent: HTMLElement, message: HTMLElement) {
+  const current = '/work/' + projectFolderSlug(path) + '/';
+  const list = document.createElement('ul');
+  list.className = 'grid max-h-44 gap-2 overflow-auto text-xs';
+  const rules = document.createElement('textarea');
+  rules.readOnly = true;
+  rules.rows = 3;
+  rules.className = 'w-full rounded border border-gray-300 p-2 font-mono text-xs';
+  rules.setAttribute('aria-label', 'Netlify redirect rules');
+  const redirects = document.createElement('details');
+  const title = document.createElement('summary');
+  title.textContent = 'Redirect rules for the next Netlify deploy';
+  const instructions = document.createElement('p');
+  instructions.textContent = 'Copy these rules into public/_redirects before deploying the rename.';
+  redirects.append(title, instructions, rules);
+  redirects.hidden = true;
+  parent.append(list, redirects);
+  message.textContent = 'Checking case study URLs…';
+
+  try {
+    const { urls = [] } = await requestFolder(path, { action: 'inspect', includeUrls: true });
+    const render = () => {
+      const name = input.value.trim();
+      const next = '/work/' + [parentOf(path), name].filter(Boolean).map(projectFolderSlug).join('/') + '/';
+      const affected = /^[a-z\d_.-]+$/i.test(name) && name.replaceAll('.', '') && next !== current ? urls : [];
+      message.textContent = affected.length ? `${affected.length} case study ${affected.length === 1 ? 'URL will' : 'URLs will'} change.`
+        : urls.length ? 'Enter a new folder name to check the URL changes.' : 'No case study URLs change when this folder is renamed.';
+      list.replaceChildren(...affected.map(({ path: from, published }) => {
+        const item = document.createElement('li');
+        const to = next + from.slice(current.length);
+        item.textContent = `${published ? 'Ready to publish' : 'Draft'} · ${from} → ${to}`;
+        return item;
+      }));
+      rules.value = affected.filter(({ published }) => published).map(({ path: from }) => `${from} ${next + from.slice(current.length)} 301`).join('\n');
+      redirects.hidden = !rules.value;
+    };
+    input.addEventListener('input', render);
+    render();
+  } catch {
+    message.textContent = 'Could not check the URLs. Renaming may change case study links.';
+  }
+}
+
+async function folderIndexed(admin: TinaAdminApi, path: string) {
+  const parent = parentOf(path);
+  const folder = parent ? '~/' + parent : '~';
+  let cursor: string | undefined;
+  do {
+    const result = await admin.fetchCollection('project', true, folder, cursor, undefined, 'asc');
+    if (!('documents' in result)) return false;
+    if (result.documents?.edges?.some(({ node }) => node.__typename === 'Folder' && node.path === '~/' + path)) return true;
+    const info = result.documents?.pageInfo;
+    cursor = info?.hasNextPage && info.endCursor !== cursor ? info.endCursor : undefined;
+  } while (cursor);
+  return false;
+}
+
+export function createCollectionFolders(root: HTMLElement, cms: TinaCMS) {
+  const { dialog, heading, content } = createCollectionActionDialog('dalayon-folder-action-title');
+  let pending = false;
+  let scannedRoute: string | undefined;
+  let foldersOnDisk: Set<string> | undefined;
+  dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
+  dialog.addEventListener('close', () => { if (!dialog.open) dialog.remove(); });
+
+  async function refresh(path: string, renamed: string | undefined, originalRoute: string) {
+    // Tina's content watcher updates the folder rows after the local filesystem operation.
+    for (let attempt = 0; renamed && attempt < 10; attempt++) {
+      if (await folderIndexed(cms.api.admin, renamed).catch(() => false)) break;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    if (window.location.hash !== originalRoute) return;
+    const target = originalRoute === folderRoute(path) ? folderRoute(renamed ?? parentOf(path)) : originalRoute;
+    if (target !== originalRoute) history.replaceState(history.state, '', target);
+    window.location.reload();
+  }
+
+  function confirm(path: string, action: 'rename' | 'delete') {
+    const originalRoute = window.location.hash;
+    const renaming = action === 'rename';
+    const title = renaming ? 'Rename folder' : 'Delete folder';
+    heading.textContent = title;
+    const form = document.createElement('form');
+    form.className = 'grid gap-3 text-sm';
+    const message = document.createElement('p');
+    const error = document.createElement('p');
+    error.className = 'text-red-700';
+    error.setAttribute('role', 'alert');
+    form.append(message);
+    const input = document.createElement('input');
+    const folderName = path.split('/').at(-1) ?? path;
+    let renameImpact: Promise<void> | undefined;
+    if (renaming) {
+      const field = document.createElement('label');
+      field.textContent = 'New folder name';
+      input.className = 'rounded border border-gray-300 px-3 py-2';
+      input.value = folderName;
+      input.required = true;
+      field.append(input);
+      form.append(field);
+      renameImpact = showRenameImpact(path, input, form, message);
+    }
+
+    const controls = document.createElement('div');
+    controls.className = 'flex justify-end gap-2';
+    const cancel = actionButton('Cancel');
+    cancel.onclick = () => dialog.close();
+    const submit = actionButton(title, `rounded px-3 py-2 text-sm font-medium text-white ${renaming ? 'bg-blue-700' : 'bg-red-700'}`);
+    submit.type = 'submit';
+    controls.append(cancel, submit);
+    form.append(error, controls);
+    content.replaceChildren(form);
+    (renaming ? input : cancel).focus();
+    if (renaming) input.select();
+
+    let expectedFiles: number | undefined;
+    if (renameImpact) {
+      submit.disabled = true;
+      void renameImpact.finally(() => { submit.disabled = false; });
+    }
+    if (!renaming) {
+      submit.disabled = true;
+      message.textContent = 'Checking folder contents…';
+      void requestFolder(path, { action: 'inspect' }).then(({ files }) => {
+        if (files === undefined) throw new Error('Could not check the folder contents.');
+        expectedFiles = files;
+        message.textContent = files
+          ? `Permanently delete “${folderName}” and its ${files} ${files === 1 ? 'file' : 'files'}, including contents of nested folders?`
+          : `Permanently delete “${folderName}” and any empty subfolders?`;
+        submit.disabled = false;
+      }).catch((failure: Error) => { message.textContent = failure.message; });
+    }
+
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (pending || submit.disabled) return;
+      pending = true;
+      input.disabled = cancel.disabled = submit.disabled = true;
+      error.textContent = '';
+      try {
+        const result = await requestFolder(path, { action, name: renaming ? input.value.trim() : undefined, expectedFiles });
+        submit.textContent = 'Updating list…';
+        await refresh(path, result.path, originalRoute);
+        dialog.close();
+      } catch (failure) {
+        error.textContent = failure instanceof Error ? failure.message : 'Could not update the folder.';
+      } finally {
+        pending = false;
+        input.disabled = cancel.disabled = submit.disabled = false;
+      }
+    };
+  }
+
+  function mountTrigger(host: HTMLElement, path: string) {
+    const existing = host.querySelector<HTMLButtonElement>(':scope > [data-dalayon-folder-action]');
+    if (existing?.dataset.dalayonFolderAction === path) return;
+    existing?.remove();
+    const trigger = actionButton('⋮', 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded text-xl hover:bg-gray-100 focus-visible:ring-2');
+    const name = path.split('/').at(-1) ?? path;
+    trigger.dataset.dalayonFolderAction = path;
+    trigger.setAttribute('aria-label', `Folder actions for ${name}`);
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.onclick = () => {
+      if (dialog.open || pending) return;
+      heading.textContent = `Folder actions for ${name}`;
+      const choices = document.createElement('div');
+      choices.className = 'grid gap-1';
+      const rename = actionButton('Rename folder');
+      rename.onclick = () => confirm(path, 'rename');
+      const remove = actionButton('Delete folder');
+      remove.onclick = () => confirm(path, 'delete');
+      const close = actionButton('Close');
+      close.onclick = () => dialog.close();
+      choices.append(rename, remove, close);
+      content.replaceChildren(choices);
+      document.body.append(dialog);
+      dialog.showModal();
+    };
+    host.append(trigger);
+  }
+
+  function updateFolderRows(currentPath: string, folders: Set<string>) {
+    const table = root.querySelector<HTMLTableElement>('.overflow-x-auto > table');
+    const shown = new Set<string>();
+    for (const row of table?.tBodies[0]?.rows ?? []) {
+      const pathCell = row.cells[1];
+      const path = pathCell?.querySelector(':scope > span')?.textContent?.trim();
+      if (row.cells.length !== 2 || pathCell?.colSpan !== 4 || !path?.startsWith('/')) continue;
+      const folder = path.slice(1);
+      // Tina can retain entries for folders whose files have moved or been deleted.
+      row.hidden = !folders.has(folder) || shown.has(folder);
+      if (row.hidden) continue;
+      shown.add(folder);
+      pathCell.dataset.dalayonFolderPath = '';
+      mountTrigger(pathCell, folder);
+    }
+    const breadcrumb = currentPath && table?.querySelector<HTMLElement>('tbody > tr:first-child > td[colspan="5"] > div');
+    if (currentPath && breadcrumb) mountTrigger(breadcrumb, currentPath);
+  }
+
+  return (collection?: string) => {
+    if (collection !== 'project' || !cms.api.tina?.isLocalMode) {
+      scannedRoute = undefined;
+      foldersOnDisk = undefined;
+      return;
+    }
+    const hash = window.location.hash;
+    const current = hash.match(/^#\/collections\/project\/~\/([^?#]+)$/)?.[1];
+    const currentPath = current ? decodeURIComponent(current) : '';
+    if (scannedRoute !== hash) {
+      scannedRoute = hash;
+      foldersOnDisk = undefined;
+      void requestFolder(currentPath, { action: 'list' }).then(({ folders }) => {
+        if (window.location.hash !== hash || !folders) return;
+        const prefix = currentPath ? currentPath + '/' : '';
+        foldersOnDisk = new Set(folders.map((name) => prefix + name));
+        updateFolderRows(currentPath, foldersOnDisk);
+      }).catch(() => {});
+    } else if (foldersOnDisk) {
+      updateFolderRows(currentPath, foldersOnDisk);
+    }
+  };
+}

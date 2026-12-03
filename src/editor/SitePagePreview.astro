@@ -1,6 +1,7 @@
 ---
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import PagePreview from './PagePreview.astro';
+import StandalonePreview from './StandalonePreview.astro';
 import HomeSections from '../components/HomeSections.astro';
 import { isSitePageSlug } from '../lib/site-page-slug';
 import { getPagePreview, type PagePreviewScope } from './data';
@@ -12,11 +13,13 @@ const { slug } = Astro.params;
 if (!slug || !isSitePageSlug(slug)) return new Response('Page not found', { status: 404 });
 
 const scope = { document: 'sitePage', relativePath: slug + '.json', group: 'template' } satisfies PagePreviewScope;
-const { data } = await getPagePreview(scope);
+const preview = Astro.url.searchParams.has('standalone') ? undefined : await getPagePreview(scope);
 ---
 
-<PagePreview page={data.sitePage} chrome={data} scope={scope} includeSiteName>
-  <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={scope} primary>
-    <HomeSections data={data.sitePage} showTitle preview />
-  </TinaIsland>
-</PagePreview>
+{preview ? (
+  <PagePreview page={preview.data.sitePage} chrome={preview.data} scope={scope} includeSiteName>
+    <TinaIsland name="site-page" wrapper={islands['site-page'].wrapper} params={scope} primary>
+      <HomeSections data={preview.data.sitePage} showTitle preview />
+    </TinaIsland>
+  </PagePreview>
+) : <StandalonePreview kind="page" slug={slug} />}

@@ -1,19 +1,27 @@
 // @ts-check
 import node from '@astrojs/node';
+import netlify from '@astrojs/netlify';
 import tina from '@tinacms/astro/integration';
 import { tinaAdminDevRedirect } from '@tinacms/astro/vite';
 import { defineConfig } from 'astro/config';
 import sirv from 'sirv';
+import { cp } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { editorContentUpdates } from './src/editor/content-updates.mjs';
+import publicConfig from './astro.config.mjs';
+
+const hosted = process.env.DALAYON_HOSTED_EDITOR === '1';
 
 export default defineConfig({
-  adapter: node({ mode: 'standalone' }),
+  site: hosted ? publicConfig.site : undefined,
+  adapter: hosted ? netlify() : node({ mode: 'standalone' }),
   integrations: [
+    ...(hosted ? publicConfig.integrations ?? [] : []),
     tina(),
     {
       name: 'dalayon-editor-routes',
       hooks: {
-        'astro:config:setup': ({ injectRoute }) => {
+        'astro:config:setup': ({ injectRoute, addMiddleware }) => {
           injectRoute({ pattern: '/_cms/home', entrypoint: './src/editor/HomePreview.astro' });
           injectRoute({ pattern: '/_cms/header', entrypoint: './src/editor/HomePreview.astro' });
           injectRoute({ pattern: '/_cms/footer', entrypoint: './src/editor/HomePreview.astro' });
@@ -21,9 +29,18 @@ export default defineConfig({
           injectRoute({ pattern: '/_cms/pages/[slug]', entrypoint: './src/editor/SitePagePreview.astro' });
           injectRoute({ pattern: '/_cms/work', entrypoint: './src/editor/WorkPreview.astro' });
           injectRoute({ pattern: '/_cms/page-options', entrypoint: './src/editor/page-options.ts' });
+          if (hosted) {
+            addMiddleware({ entrypoint: fileURLToPath(new URL('./src/editor/cloud-preview-middleware.ts', import.meta.url)), order: 'pre' });
+            injectRoute({ pattern: '/_cms/session', entrypoint: './src/editor/cloud-preview-session.ts' });
+          } else {
+            injectRoute({ pattern: '/_cms/project-folders', entrypoint: './src/editor/project-folders.ts' });
+          }
           injectRoute({ pattern: '/_cms/work/[...slug]', entrypoint: './src/editor/ProjectPreview.astro' });
           injectRoute({ pattern: '/_cms/blog/[...slug]', entrypoint: './src/editor/BlogPreview.astro' });
           injectRoute({ pattern: '/tina-island/[name]', entrypoint: './src/editor/island-route.ts' });
+        },
+        'astro:build:done': async ({ dir }) => {
+          if (hosted) await cp(new URL('./.tina-local/admin/', import.meta.url), new URL('admin/', dir), { recursive: true });
         },
       },
     },

@@ -16,6 +16,7 @@ import { trackPreviewEdits } from './preview-history';
 import { copyDefault, richCopyField } from './rich-copy';
 import { installPreviewToolbar } from './preview-toolbar';
 import { publishingStatusField } from './publishing-status';
+import { refreshCloudPreview } from './cloud-preview';
 
 const hideTitleField: TinaField = {
   type: 'boolean', name: 'hideTitle', label: 'Hide page title',
@@ -52,7 +53,7 @@ const pages: Collection = {
       parse: makeSitePageSlug,
     },
   },
-  defaultItem: () => ({ draft: true, showInNavigation: false }),
+  defaultItem: () => ({ draft: true, showInNavigation: false, filename: '' }),
   fields: [
     { type: 'string', name: 'title', label: 'Page title', isTitle: true, required: true },
     hideTitleField,
@@ -78,7 +79,10 @@ const articleDetails: TinaField[] = [
 ];
 
 const articleAuthor: TinaField = { type: 'string', name: 'author', label: 'Author' };
-const newArticle = () => ({ draft: true, date: new Date().toISOString(), sections: defaultStorySections });
+const newArticle = () => ({
+  draft: true, date: new Date().toISOString(), sections: defaultStorySections,
+  filename: '', body: copyDefault(''), summary: copyDefault(''),
+});
 
 const projects: Collection = {
   name: 'project',
@@ -137,18 +141,22 @@ const blogs: Collection = {
 };
 
 export default defineConfig({
-  branch: 'main',
+  branch: process.env.NEXT_PUBLIC_TINA_BRANCH || process.env.HEAD || 'main',
+  clientId: process.env.NEXT_PUBLIC_TINA_CLIENT_ID,
+  token: process.env.TINA_TOKEN,
   build: { publicFolder: '.tina-local', outputFolder: 'admin' },
   media: { tina: { publicFolder: 'public', mediaRoot: 'uploads' } },
   search: { tina: { stopwordLanguages: ['eng'] } },
   cmsCallback: (cms) => {
+    refreshCloudPreview(cms);
     organizeAdminMenu(cms);
     installPreviewToolbar(cms);
     return cms;
   },
   formifyCallback: ({ formConfig, createForm }) => {
     if (typeof formConfig.id === 'string' && contentPath(formConfig.id) === settingsDocument) {
-      return trackPreviewEdits(keepGroupDraft(withGlobalSettingsControls(createForm(formConfig))));
+      const buttons = { reset: 'Reset', ...formConfig.buttons, save: 'Save settings' };
+      return trackPreviewEdits(keepGroupDraft(withGlobalSettingsControls(createForm({ ...formConfig, buttons }))));
     }
     const label = pageGroupLabel(formConfig.id);
     if (!label) return trackPreviewEdits(createForm(formConfig));
@@ -176,7 +184,9 @@ export default defineConfig({
       });
       initialValues = { ...initialValues, sections };
     }
-    return trackPreviewEdits(keepGroupDraft(withPageControls(createForm({ ...formConfig, label, initialValues }))));
+    const save = label === 'Template' ? 'Save page' : `Save ${label.toLowerCase()}`;
+    const buttons = { reset: 'Reset', ...formConfig.buttons, save };
+    return trackPreviewEdits(keepGroupDraft(withPageControls(createForm({ ...formConfig, label, initialValues, buttons }))));
   },
   schema: { collections: [homepage, pages, projects, blogs, headerCollection, footerCollection, settingsCollection] },
 });

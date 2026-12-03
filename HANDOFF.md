@@ -49,11 +49,13 @@ Paths below are relative to the repository root.
 
 Use either VS Code or TinaCMS to edit content. In TinaCMS, open **Homepage** from the main menu. The outline is on the left, the live preview is in the center, and section and block settings open on the right. Choose **Desktop**, **Laptop**, **Tablet**, or **Mobile** above the preview. Use **Add section** to search the available sections and preview their layouts. A section’s three-dot menu includes **Add above**, **Add below**, and **Duplicate**.
 
-Use **Save** at the top right to write the active group’s content and order to `src/content/`. Save each group you edit. A blue progress line appears during saves, and **Changes saved** confirms success. Open **Publish readiness** below **Referenced Files** to find incomplete content and jump to the relevant settings.
+Use **Save page**, **Save header**, or **Save footer** at the top right to write the active group’s content and order to `src/content/`. Save each group you edit. A blue progress line appears during saves, and **Changes saved** confirms success. Open **Publish readiness** below **Referenced Files** to find incomplete content and jump to the relevant settings.
 
 Open **Global Settings** to manage branding, colors, typography, page content width, buttons, and the default inquiry email. In a preview, **Template** edits the selected page and **Header** and **Footer** edit shared sections. Published pages opted into navigation appear after the links you arrange in the Header group. Draft and missing site pages are filtered from both menus.
 
-Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Under **Page settings → Content visibility**, choose **Published** after approval. Select **Show in main navigation** to make a published page appear in the site header.
+Open **Pages** and choose **Add File** to create a standalone page. The filename determines its URL. New pages start as drafts. Under **Page settings → Content visibility**, choose **Ready to publish** after approval. Select **Show in main navigation** to make the page appear in the site header after deployment.
+
+When leaving a document with edits, use **Stay**, **Discard and leave**, or **Save and leave**. A new document uses its own **Save** button to create the draft. **Publish readiness** groups blockers by section. The Case studies rename dialog previews affected URLs and provides copyable Netlify redirect rules for case studies marked **Ready to publish**.
 
 Use **Search** and **Visibility** in Pages, Blogs, and Case studies to find documents. Blogs and Case studies also have a **Category** filter and separate category lists. Use **Page settings → Search engine listing** to edit an article’s search title and description. **Featured work** shows published case studies marked for that section and can filter by category. **Blog posts** shows published posts and has its own category setting.
 
@@ -77,11 +79,72 @@ npm run build
 npm run preview
 ```
 
-The 3 December type check passed with zero errors, warnings, or hints. The standard static build writes to `dist/` and excludes local editor routes and draft entries. Git ignores generated Tina files under `.tina-local/` and `tina/__generated__/`.
+The standard static build writes to `dist/` and excludes local editor routes and draft entries. Git ignores generated Tina files under `.tina-local/` and `tina/__generated__/`. The Netlify build can also publish the authenticated TinaCloud admin and visual preview routes once the project's Client ID and read-only token are configured. See [Enable online editing on Netlify](README.md#enable-online-editing-on-netlify).
 
 For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public origin. Check the generated canonical URLs and sitemap before uploading. The build procedure is in the [README](README.md#build-and-publish).
 
 ## Change log
+
+### 2026-12-03 — Visual editor search, text fields, and save labels
+
+- **Find a section** searches existing sections and nested blocks across Header, Template, and Footer. Selecting a result uses the normal settings panel, including on mobile.
+- Rich-text editors use their visible field names for accessibility. Short and empty fields use less space and still grow with the content.
+- The toolbar names the active save target. **Open saved preview** opens the current document’s last saved version in a separate tab.
+- Chrome verified search, rich-text labels and sizing, and live versus saved preview at 320, 390, and 1,440 px. An isolated local checkout verified each scoped save writes only its named group. The Astro type check and static build passed.
+
+### 2026-12-03 — Case Studies folder controls
+
+- Added **Rename folder** and **Delete folder** to the three-dot menu on folder rows and inside each folder in the local Case Studies list. Rename keeps the contents and changes their URLs. Delete lists the number of files and asks for confirmation before removing the folder and its contents.
+- Folder menus line up with the case study row menus at the right edge of the list.
+- Chrome verified the menu at 320 and 1,280 px, renaming a folder with a nested draft, handling a name collision, canceling deletion, and deleting empty and populated folders. Verified that a deleted folder name can be reused. The temporary folders were removed and `twast` was preserved. The Astro type check and static build passed.
+
+### 2026-12-03 — Mobile editor tab labels
+
+- Renamed the mobile **Outline** and **Edit** tabs to **Sections** and **Settings**. Selecting a section opens its settings.
+- Chrome verified the labels and section switching at 320 and 390 px. The Astro type check passed.
+
+### 2026-12-03 — Touch scrolling in mobile Preview
+
+- Tina’s hidden sidebar wrappers no longer intercept touch gestures in Preview. Swipes scroll the site inside the preview while the editor controls stay in place.
+- Chrome touch emulation verified scrolling both ways at 320 and 390 px, reaching the homepage footer, and scrolling a blog post. Switching between Edit and Preview kept unsaved Hero changes and left Save accessible. Astro’s type check and static build passed.
+
+### 2026-12-03 — Mobile Case Studies and Blog lists and filtered actions
+
+- Case Studies and Blog use the compact Pages layout below 740 px. Each row shows the title, category, status, and three-dot menu. The category appears under the title, and long titles wrap.
+- Filtered results in Pages, Case Studies, and Blog now offer Edit in Admin, Duplicate, Rename, and Delete. After a successful rename or deletion, the list restores the current filters and search and uses the confirmed filename while the content index catches up.
+- Verified all three collections in Chrome at 320 and 390 px. A temporary draft verified editing, saving a duplicate, renaming, canceling deletion, and deleting. The test drafts were removed, and the Astro type check and static build passed.
+
+### 2026-12-03 — Mobile Pages list
+
+- Below 740 px, the Pages list shows each title, **Draft** or **Ready to publish** badge, and three-dot menu in one row. Long titles wrap, and file metadata stays available in the desktop list. Search fits alongside its button on phones.
+- Chrome verified the layout at 320, 390, and 739 px, plus search, visibility filters, and the draft row menu. The desktop Pages list and Blog route were checked at 1,280 px. Astro’s type check and static build passed.
+
+### 2026-12-03 — Full-width mobile editor views
+
+- Added Outline, Edit, and Preview below 740 px. Selecting a section opens Edit. The mobile Preview uses the phone's full width and includes unsaved changes. **Open in new tab** opens the saved version.
+- Chrome checks covered full-width views, the section actions menu, and Global Settings. Switching views and resizing back to desktop preserved the active editor and unsaved Hero, Header, and page-title edits.
+
+### 2026-12-03 — Duplicate live preview requests
+
+- Ignore identical TinaCMS snapshots repeated within the bridge debounce window. The first update still registers with the bridge, and changed snapshots and explicit development refreshes still render. Fresh homepage editor loads sent three island requests instead of six.
+- Chrome checks in an isolated copy verified live edits and saves for Header, Home, and Footer. Each active group saved its own changes, and the live iframe kept pending edits from other groups. Astro’s type check and static build passed.
+
+### 2026-12-03 — Save state for section settings
+
+- Opening a section can initialize its blank rich-text fields. The editor preserves the saved blank values so opening Hero or Video leaves Save and Undo disabled.
+- Chrome verified that opening, focusing, and switching both panels kept the form clean. Editing either heading enabled Save and updated the live preview. Undo restored the clean state. The Astro type check and static build passed.
+
+### 2026-12-03 — Compact document creation in TinaCMS
+
+- Centered the **Create New** forms and their settings for Pages, Case studies, and Blogs in a column up to 720 px wide. Reduced spacing between fields and aligned Save and Reset with the form. The visibility options stack on narrow screens.
+- Chrome checks covered desktop and mobile widths, filename generation, SEO, and rich-text editing for new case studies and posts. Astro’s type check passed locally.
+
+### 2026-12-03 — Tina Preview button
+
+- Added **Preview** above the page. It opens the last saved version of the current page, case study, or blog post in a new browser tab, including drafts. The original tab keeps its editing session and unsaved edits.
+- Verified the new-tab action in Chrome with the keyboard, after switching pages, and at widths from 320 to 739 px. The Astro type check and static build passed. Standalone preview routes are only available through the local editor.
+- Created and saved a temporary draft in TinaCMS, opened it from the Pages list, and verified that Preview opened its exact title and URL in a separate tab. Opening from that list uses browser history navigation, so the preview link also updates when the editor frame changes. Removed the temporary draft after testing.
+- Created a fresh draft case study and blog post in TinaCMS and verified each title and story in its own Preview tab alongside the editor. Preview can read the saved article directly from Tina while Astro indexes a new file. Removed both test drafts after verification.
 
 ### 2026-12-03 — Tina settings performance
 

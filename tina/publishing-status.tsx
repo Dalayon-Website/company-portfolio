@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 import type { TinaField } from 'tinacms';
 
 export const visibilityBadges = {
-  published: { label: 'Published', backgroundColor: '#e8f3ed', color: '#17513e' },
+  published: { label: 'Ready to publish', backgroundColor: '#e8f3ed', color: '#17513e' },
   draft: { label: 'Draft', backgroundColor: '#fff1d8', color: '#774215' },
 };
 
@@ -17,7 +17,7 @@ export function VisibilityBadge({ published, pending = false }: { published: boo
 
 const visibilityOptions = [
   { value: 'draft', label: 'Draft', note: 'Available in Tina while you edit.' },
-  { value: 'published', label: 'Published', note: 'Eligible for the site build once saved and pushed. Check Netlify for deployment status.' },
+  { value: 'published', label: visibilityBadges.published.label, note: 'Included in the next site build after you save and push. Check Netlify for deployment status.' },
 ] as const;
 
 function PublishingStatus({ input, field }: {

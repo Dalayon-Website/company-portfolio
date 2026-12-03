@@ -6,6 +6,7 @@ import { getHeroImagePosition } from '../src/lib/page-sections';
 import { normalizeSectionPadding, sectionPaddingMax, sectionPaddingNames, sectionTypographyNames } from '../src/lib/section-layout';
 import { sectionImagePath } from '../src/lib/section-media';
 import { editorTemplateUrl, navigateEditorPage, useEditorPages } from './editor-pages';
+import { getMobileEditorView, showMobileEditorView, watchMobileEditorView } from './mobile-editor-views';
 import { sameEditorValue } from './preview-history';
 import { VisibilityBadge } from './publishing-status';
 import { PublishPanel } from './publish-panel';
@@ -218,7 +219,6 @@ function PageControls() {
   const activePage = typeof templateId === 'string' ? contentPath(templateId) : pages?.find(({ url }) => url === templateUrl)?.path;
   const activeForm = forms.find(({ tinaForm }) => tinaForm.id === activeFormId);
   const pageName = pages?.find(({ path }) => path === activePage)?.name;
-  const hasUnsavedChanges = () => forms.some(({ tinaForm }) => tinaForm.dirty);
   const caseStudies = pages?.filter(({ url }) => url.startsWith('/_cms/work/')) ?? [];
   const blogPosts = pages?.filter(({ url }) => url.startsWith('/_cms/blog/')) ?? [];
   const sitePages = pages?.filter(({ url }) => url === '/_cms/home' || url.startsWith('/_cms/pages/')) ?? [];
@@ -229,7 +229,7 @@ function PageControls() {
       label, form,
       selectedPath: form && form.id === activeFormId ? sectionPanelPath(editorFieldPath(form, entry?.activeFieldName)) ?? undefined : undefined,
       selectGroup: form ? () => select(form, '') : label === 'Template'
-        ? () => navigateEditorPage({ url: templateUrl }, hasUnsavedChanges(), { reloadCurrent: true }) : undefined,
+        ? () => navigateEditorPage({ url: templateUrl }, { reloadCurrent: true }) : undefined,
     };
   });
   const publishedPaths = pages && new Set(pages.flatMap(({ publishedUrl }) => publishedUrl ? [publishedUrl] : []));
@@ -238,6 +238,7 @@ function PageControls() {
 
   const select = (form: Form, fieldName?: string) => {
     if (fieldName === undefined && activeFormId === form.id) return;
+    if (fieldName && /^(sections\.|seo(?:\.|$))/.test(fieldName)) showMobileEditorView('edit');
     if (activeFormId !== form.id) {
       const currentField = forms.find(({ tinaForm }) => tinaForm.id === form.id)?.activeFieldName;
       prepareGroupSelection(state.route, form, fieldName ?? currentField, slot);
@@ -256,7 +257,7 @@ function PageControls() {
             onChange={(event) => {
               const page = pages.find(({ path }) => path === event.target.value);
               if (!page || page.path === activePage) return;
-              navigateEditorPage(page, hasUnsavedChanges());
+              navigateEditorPage(page);
             }}
           >
             {!pages.some(({ path }) => path === activePage) && <option value="" disabled>Choose a page</option>}
@@ -281,7 +282,7 @@ function PageControls() {
           activeFieldName={template.activeFieldName} openTemplate={() => select(template.tinaForm, pageSettingsPath)} />
       )}
       <PublishPanel template={template?.tinaForm} header={groups[0].form} footer={groups[2].form}
-        pages={pages} path={activePage} select={select} navigate={(url) => navigateEditorPage({ url }, hasUnsavedChanges())} />
+        pages={pages} path={activePage} select={select} navigate={(url) => navigateEditorPage({ url })} />
       <SectionOutline key={state.route} groups={groups} activeFormId={activeFormId} publishedPaths={publishedPaths}
         automaticHeaderLinks={automaticHeaderLinks} disclosures={disclosures} select={select} />
     </div>
@@ -999,6 +1000,10 @@ function SectionSettingsPanel({ tinaForm, field }: { tinaForm: Form; field: Sett
   const panel = active ?? (entered ? lastPanel.current : undefined);
 
   useLayoutEffect(() => {
+    if (active?.path && getMobileEditorView() === 'outline') showMobileEditorView('edit');
+  }, [active?.path, tinaForm.id]);
+
+  useLayoutEffect(() => {
     if (active) lastPanel.current = active;
   }, [active]);
 
@@ -1133,6 +1138,7 @@ function SettingsHeader({ tinaForm, field }: { tinaForm: Form; field: AnyField }
       <button type="button" aria-label="Close settings" title="Close settings" onClick={() => {
         const selected = document.querySelector<HTMLButtonElement>('.dalayon-outline-edit[aria-current="true"]');
         cms.dispatch({ type: 'forms:set-active-field-name', value: { formId: tinaForm.id, fieldName: '' } });
+        showMobileEditorView('outline');
         selected?.focus({ preventScroll: true });
       }}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -1149,6 +1155,7 @@ function PageSettings({ form, active, activeFieldName, openTemplate, disclosures
   const id = useId();
   const helpId = useId();
   const [helpOpen, setHelpOpen] = useState(false);
+  const mobileView = useSyncExternalStore(watchMobileEditorView, getMobileEditorView, () => null);
   const fields = form.fields.slice(0, form.fields.findIndex(({ name }) => name === 'sections'));
   const showsVisibility = fields.some(({ name }) => name === 'draft');
   const subscribe = useCallback((refresh: () => void) => showsVisibility
@@ -1174,8 +1181,10 @@ function PageSettings({ form, active, activeFieldName, openTemplate, disclosures
     <section className="dalayon-page-settings w-full">
       <div className="dalayon-page-settings-heading">
         <button type="button" className="dalayon-outline-toggle dalayon-page-settings-toggle"
-          aria-expanded={expanded} aria-controls={id} onClick={() => {
-            if (active) setOpen(!open);
+          aria-expanded={mobileView ? undefined : expanded} aria-controls={id} onClick={() => {
+            if (mobileView === 'edit' && expanded) showMobileEditorView('outline');
+            else if (showMobileEditorView('edit')) openTemplate();
+            else if (active) setOpen(!open);
             else openTemplate();
           }}>
           <Chevron /> <strong>Page settings</strong>

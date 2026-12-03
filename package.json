@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "tinacms dev --noTelemetry -c \"astro dev --config astro.editor.config.mjs\"",
     "build": "astro build",
+    "build:netlify": "node scripts/build-netlify.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -30,8 +31,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@astrojs/netlify": "^8.2.14",
     "@astrojs/node": "^11.1.14",
     "@tinacms/astro": "^0.8.0",
+    "@tinacms/auth": "^1.1.5",
     "@tinacms/cli": "^4.0.5",
     "@tinacms/mdx": "2.4.2",
     "@types/react": "^19.3.3",

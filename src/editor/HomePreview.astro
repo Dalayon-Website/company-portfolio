@@ -1,6 +1,7 @@
 ---
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import PagePreview from './PagePreview.astro';
+import StandalonePreview from './StandalonePreview.astro';
 import HomeSections from '../components/HomeSections.astro';
 import { getPagePreview, type PagePreviewScope } from './data';
 import { islands } from './islands';
@@ -10,11 +11,13 @@ export const prerender = false;
 const route = Astro.url.pathname.replace(/\/$/, '');
 const group = route === '/_cms/header' ? 'header' : route === '/_cms/footer' ? 'footer' : 'template';
 const scope = { document: 'page', relativePath: 'home.json', group } satisfies PagePreviewScope;
-const { data } = await getPagePreview(scope);
+const preview = Astro.url.searchParams.has('standalone') ? undefined : await getPagePreview(scope);
 ---
 
-<PagePreview page={data.page} chrome={data} scope={scope}>
-  <TinaIsland name="home" wrapper={islands.home.wrapper} params={scope} primary={group === 'template'}>
-    <HomeSections data={data.page} preview />
-  </TinaIsland>
-</PagePreview>
+{preview ? (
+  <PagePreview page={preview.data.page} chrome={preview.data} scope={scope}>
+    <TinaIsland name="home" wrapper={islands.home.wrapper} params={scope} primary={group === 'template'}>
+      <HomeSections data={preview.data.page} preview />
+    </TinaIsland>
+  </PagePreview>
+) : <StandalonePreview kind="home" />}

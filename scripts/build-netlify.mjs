@@ -1,0 +1,25 @@
+import { spawnSync } from 'node:child_process';
+
+const clientId = process.env.NEXT_PUBLIC_TINA_CLIENT_ID?.trim();
+const token = process.env.TINA_TOKEN?.trim();
+
+if (Boolean(clientId) !== Boolean(token)) {
+  console.error('Set both NEXT_PUBLIC_TINA_CLIENT_ID and TINA_TOKEN to build the hosted editor.');
+  process.exit(1);
+}
+
+function run(entry, args, env = process.env) {
+  const result = spawnSync(process.execPath, [entry, ...args], { env, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+if (clientId && token) {
+  run('node_modules/@tinacms/cli/bin/tinacms', ['build', '--noTelemetry']);
+  run('node_modules/astro/bin/astro.mjs', ['build', '--config', 'astro.editor.config.mjs'], {
+    ...process.env,
+    DALAYON_HOSTED_EDITOR: '1',
+  });
+} else {
+  run('node_modules/astro/bin/astro.mjs', ['build']);
+}

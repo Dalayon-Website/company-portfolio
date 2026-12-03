@@ -1,12 +1,35 @@
 import type { TinaCMS } from 'tinacms';
 import { articleCategoryKey, articleCategoryLabel } from '../src/lib/article-categories';
-import type { EditorPage } from '../src/lib/editor-pages';
+import { templatePreviewPath, type EditorPage } from '../src/lib/editor-pages';
+import { createFilteredDocumentActions, type CollectionDocumentChange } from './collection-actions';
 import { visibilityBadges } from './publishing-status';
 
 type Collection = 'sitePage' | 'blog' | 'project';
 const selectStyle = 'rounded border border-gray-200 bg-white px-3 py-2 text-sm';
 const routePrefixes = { sitePage: '/_cms/pages/', blog: '/_cms/blog/', project: '/_cms/work/' };
 const sortableFields = ['author', 'category', 'date', 'featured', 'showInNavigation', 'hideTitle'] as const;
+const reloadStateKey = 'dalayonCollectionFilters';
+type ReloadFilters = { hash: string; status: string; category: string; query: string; change: CollectionDocumentChange };
+
+function filtersAfterAction() {
+  const state = history.state?.[reloadStateKey] as ReloadFilters | undefined;
+  if (state?.hash === window.location.hash) return state;
+}
+
+export function reconcileCollectionEntries(pages: EditorPage[]) {
+  const change = filtersAfterAction()?.change;
+  if (!change) return pages;
+  // Astro's file index can lag behind Tina's successful mutation.
+  const updated = pages.filter(({ path }) => path !== change.entry.path);
+  const path = change.newPath;
+  const url = path && templatePreviewPath(path);
+  if (path && url && !updated.some((entry) => entry.path === path)) {
+    const slug = url.slice(url.lastIndexOf('/') + 1);
+    const publishedUrl = change.entry.publishedUrl?.replace(/[^/]+\/$/, `${slug}/`);
+    updated.push({ ...change.entry, path, url, publishedUrl });
+  }
+  return updated;
+}
 
 function sortDocuments(entries: EditorPage[], sorting?: string) {
   const { name, order } = JSON.parse(sorting || '{}') as { name?: string; order?: string };
@@ -24,6 +47,7 @@ function selectControl(label: string, options: Array<[string, string]>) {
   wrapper.className = 'grid gap-1 text-sm font-semibold';
   const select = document.createElement('select');
   select.className = selectStyle;
+  select.setAttribute('aria-label', label);
   select.append(...options.map(([value, title]) => new Option(title, value)));
   wrapper.append(label, select);
   return { wrapper, select };
@@ -38,7 +62,7 @@ export function createCollectionFilters(root: HTMLElement, cms: TinaCMS) {
   controls.className = 'flex flex-wrap items-end gap-3 pb-4';
   const results = document.createElement('section');
   results.setAttribute('aria-label', 'Filtered documents');
-  const status = selectControl('Visibility', [['', 'All statuses'], ['draft', 'Draft'], ['published', 'Published']]);
+  const status = selectControl('Visibility', [['', 'All statuses'], ['draft', visibilityBadges.draft.label], ['published', visibilityBadges.published.label]]);
   const category = selectControl('Category', [['', 'All categories']]);
   controls.append(status.wrapper, category.wrapper);
   const note = document.createElement('p');
@@ -60,6 +84,38 @@ export function createCollectionFilters(root: HTMLElement, cms: TinaCMS) {
   let previousCategories = '';
   let previousResult = '';
   let folder = '';
+  let rename: { from: string; to: string } | undefined;
+  const createActions = createFilteredDocumentActions(cms, layout, (change) => {
+    if (!layout.isConnected) return;
+    // Remount Tina's own list so its unfiltered rows and pagination use the updated files too.
+    const filters: ReloadFilters = {
+      hash: window.location.hash, status: status.select.value, category: category.select.value, query: searchQuery, change,
+    };
+    history.replaceState({ ...history.state, [reloadStateKey]: filters }, '');
+    window.location.reload();
+  });
+
+  function restoreAfterAction() {
+    const filters = filtersAfterAction();
+    if (!filters || !searchForm || !metadata) return;
+    const { [reloadStateKey]: _, ...state } = history.state;
+    history.replaceState(state, '');
+    const { entry, newPath } = filters.change;
+    if (newPath) rename = { from: entry.path.split('/').slice(3).join('/'), to: newPath.split('/').slice(3).join('/') };
+    cms.alerts.info(newPath ? 'Filename updated.' : 'Document deleted.');
+    status.select.value = filters.status;
+    if (Array.from(category.select.options).some(({ value }) => value === filters.category)) {
+      category.select.value = filters.category;
+    }
+    if (!filters.query) return;
+    const form = searchForm;
+    const input = form.querySelector<HTMLInputElement>('input[name="search"]');
+    if (!input) return;
+    // Restore Tina's controlled input, then use its normal submit flow for both lists.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, filters.query);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    requestAnimationFrame(() => { if (form.isConnected) form.requestSubmit(); });
+  }
 
   function render() {
     const filtered = Boolean(collection && metadata && (status.select.value || category.select.value));
@@ -84,26 +140,34 @@ export function createCollectionFilters(root: HTMLElement, cms: TinaCMS) {
     if (signature === previousResult) return;
     previousResult = signature;
     note.textContent = message;
+    const current = collection;
     list.replaceChildren(...matches.map((entry) => {
       const item = document.createElement('li');
-      item.className = 'rounded border border-gray-200 bg-white p-3';
+      item.className = 'rounded border border-gray-200 bg-white';
+      const detail = document.createElement('div');
       const link = document.createElement('a');
       link.href = '#/~' + entry.url;
       link.textContent = entry.name;
       link.className = 'text-blue-700 hover:underline';
-      const detail = document.createElement('div');
-      detail.className = 'mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-600';
+      detail.append(link);
+      if (current !== 'sitePage') {
+        const caption = document.createElement('span');
+        caption.className = 'block text-xs text-gray-600';
+        caption.textContent = articleCategoryLabel(entry.category, current) ?? 'Uncategorized';
+        detail.append(caption);
+      }
       const path = document.createElement('span');
+      path.dataset.dalayonFilterPath = '';
+      path.className = 'block text-xs text-gray-600';
       path.textContent = entry.path;
+      detail.append(path);
       const badge = visibilityBadges[entry.publishedUrl ? 'published' : 'draft'];
       const pill = document.createElement('span');
       pill.textContent = badge.label;
-      pill.className = 'rounded-full px-2 py-1 font-semibold';
+      pill.className = 'whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold';
       pill.style.color = badge.color;
       pill.style.backgroundColor = badge.backgroundColor;
-      detail.append(path, pill);
-      if (collection && collection !== 'sitePage') detail.append(articleCategoryLabel(entry.category, collection) ?? 'Uncategorized');
-      item.append(link, detail);
+      item.append(detail, pill, createActions(entry, current));
       return item;
     }));
   }
@@ -123,7 +187,10 @@ export function createCollectionFilters(root: HTMLElement, cms: TinaCMS) {
         const response = await cms.api.search.query(query, { collection, cursor, limit: 50 });
         if (version !== searchVersion) return;
         for (const { _id } of response?.results ?? []) {
-          if (typeof _id === 'string' && _id.startsWith(collection + ':')) matches.add(_id.slice(collection.length + 1));
+          if (typeof _id === 'string' && _id.startsWith(collection + ':')) {
+            const path = _id.slice(collection.length + 1);
+            matches.add(rename?.from === path ? rename.to : path);
+          }
         }
         const next = response?.nextCursor || undefined;
         cursor = next === cursor ? undefined : next;
@@ -164,6 +231,7 @@ export function createCollectionFilters(root: HTMLElement, cms: TinaCMS) {
       searchQuery = '';
       searchMatches = undefined;
       searchError = false;
+      rename = undefined;
     }
     const folderPath = window.location.hash.match(/\/~\/(.+)$/)?.[1] ?? '';
     try { folder = decodeURIComponent(folderPath); } catch { folder = folderPath; }
@@ -195,6 +263,7 @@ export function createCollectionFilters(root: HTMLElement, cms: TinaCMS) {
       category.select.replaceChildren(new Option('All categories', ''), ...categoryChoices.map(([value, label]) => new Option(label, value)));
       category.select.value = options.has(selected) ? selected : '';
     }
+    restoreAfterAction();
     render();
   };
 }

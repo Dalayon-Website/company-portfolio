@@ -10,18 +10,18 @@ const priorities = [
   { priority: 'review', label: 'Review before publishing', countLabel: 'to review' },
 ] as const;
 
-function issueLocation(issue: PublishIssue, scope: string, form?: Form) {
+function issueSection(issue: PublishIssue, scope: string, form?: Form) {
+  const section = issue.path.match(/^sections\.(\d+)/);
+  const name = form && section ? outlineItemLabel(form, section[0]) : undefined;
+  return name && section ? `${scope} / ${name} (section ${Number(section[1]) + 1})` : scope;
+}
+
+function issueLocation(issue: PublishIssue, form?: Form) {
   const section = issue.path.match(/^sections\.(\d+)/);
   const itemPath = issue.path.match(/^sections\.\d+(?:\.[^.]+\.\d+)*/)?.[0];
-  const sectionName = form && section ? outlineItemLabel(form, section[0]) : undefined;
   const item = form && itemPath && itemPath !== section?.[0] ? outlineItemLabel(form, itemPath) : undefined;
   const name = issue.asset?.split(/[?#]/, 1)[0].split('/').pop();
-  return [
-    scope,
-    sectionName && section ? sectionName + ' (section ' + (Number(section[1]) + 1) + ')' : undefined,
-    item,
-    name,
-  ].filter(Boolean).join(' / ');
+  return [item, name].filter(Boolean).join(' / ');
 }
 
 function usePublishForm(form: Form | undefined) {
@@ -83,16 +83,19 @@ export function PublishPanel({ template, header, footer, pages, path, select, na
     { label: 'Footer', form: footer, dirty: footerState.dirty, issues: getPublishIssues(footerState.values, pages) },
   ];
   const issues = sources.flatMap(({ label, form, issues }) => issues.map((issue) => ({ issue, label, form })));
-  const groups = priorities.map((group) => ({ ...group, items: issues.filter(({ issue }) => issue.priority === group.priority) }))
+  const groups = priorities.map((group) => {
+    const items = issues.filter(({ issue }) => issue.priority === group.priority);
+    return { ...group, items, sections: Object.groupBy(items, ({ issue, label, form }) => issueSection(issue, label, form)) };
+  })
     .filter(({ items }) => items.length > 0);
   const summary = groups.map(({ countLabel, items }) => items.length + ' ' + countLabel).join(' · ');
   const unsaved = sources.filter(({ dirty }) => dirty).map(({ label }) => label);
   const savedVisibility = path === homeDocument || !templateState.savedDraft
-    ? 'Eligible for the next site build' : 'Draft';
+    ? 'Ready to publish' : 'Draft';
 
   const panel = (
     <details className="dalayon-publish-panel">
-      <summary>Publish readiness <span>{summary || 'Review'}</span></summary>
+      <summary>Publish readiness <span>{summary || (pages ? 'No issues found' : 'Checking…')}</span></summary>
       <div className="dalayon-publish-panel__body">
         <dl>
           <div><dt>Editor changes</dt><dd>{unsaved.length ? 'Unsaved in ' + unsaved.join(', ') : 'Saved locally'}</dd></div>
@@ -100,17 +103,22 @@ export function PublishPanel({ template, header, footer, pages, path, select, na
           <div><dt>Public deployment</dt><dd>Unverified here. Check Netlify Deploys after pushing saved changes.</dd></div>
         </dl>
         {!pages && <p>Page and link checks are waiting for site content.</p>}
-        {issues.length === 0 ? <p>No issues found in the available checks.</p> : groups.map(({ label, priority, items }) => (
-          <details key={priority} className="dalayon-publish-panel__issues" data-priority={priority}>
+        {issues.length === 0 ? <p>No issues found in the available checks.</p> : groups.map(({ label, priority, items, sections }) => (
+          <details key={priority} open={priority === 'fix'} className="dalayon-publish-panel__issues" data-priority={priority}>
             <summary>{label} <span>{items.length}</span></summary>
-            <ul>{items.map(({ issue, label: scope, form }) => (
-              <li key={[scope, issue.path, issue.url, issue.message].join('|')}>
-                <button type="button" onClick={() => issue.url ? navigate(issue.url) : form && select(form, issue.path)}>
-                  <span>{issue.message}</span>
-                  <small>{issueLocation(issue, scope, form)}</small>
-                </button>
-              </li>
-            ))}</ul>
+            {Object.entries(sections).map(([section, findings]) => (
+              <div className="dalayon-publish-panel__section" key={section}>
+                <h4>{section}</h4>
+                <ul>{findings?.map(({ issue, form }) => (
+                  <li key={[issue.path, issue.url, issue.message].join('|')}>
+                    <button type="button" onClick={() => issue.url ? navigate(issue.url) : form && select(form, issue.path)}>
+                      <span>{issue.message}</span>
+                      {issueLocation(issue, form) && <small>{issueLocation(issue, form)}</small>}
+                    </button>
+                  </li>
+                ))}</ul>
+              </div>
+            ))}
           </details>
         ))}
       </div>
