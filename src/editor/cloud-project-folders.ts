@@ -130,16 +130,18 @@ export const POST: APIRoute = async ({ request, url, cookies }) => {
     return Response.json({ error: 'Open this action from the TinaCMS editor.' }, { status: 403 });
   }
   const session = cookies.get(previewCookie)?.value;
-  const user = session && await getPreviewUser(`Bearer ${session}`);
-  if (!user || user.role !== 'admin') {
-    return Response.json({ error: 'Sign in as a TinaCloud project admin to manage folders online.' }, { status: 403 });
+  const user = session ? await getPreviewUser(`Bearer ${session}`) : undefined;
+  const ownerId = process.env.TINA_FOLDER_OWNER_ID?.trim();
+  // TinaCloud's current sign-in response can include a verified ID without a role.
+  if (!user || (user.role !== 'admin' && (!ownerId || user.id !== ownerId))) {
+    return Response.json({ error: 'Sign in with the TinaCloud project owner or an authorized admin account to manage folders online.' }, { status: 403 });
   }
   const editorBranch = cookies.get('x-branch')?.value;
   if (editorBranch && editorBranch !== branch && editorBranch !== encodeURIComponent(branch)) {
     return Response.json({ error: 'Switch to the deployed branch to manage folders online.' }, { status: 409 });
   }
   const token = process.env.GITHUB_FOLDER_TOKEN?.trim();
-  if (!token) return Response.json({ error: 'Configure GITHUB_FOLDER_TOKEN in Netlify to manage folders online.' }, { status: 503 });
+  if (!token || token === 'disabled') return Response.json({ error: 'Configure GITHUB_FOLDER_TOKEN in Netlify to manage folders online.' }, { status: 503 });
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
     return Response.json({ error: 'Choose a folder action.' }, { status: 415 });
   }
