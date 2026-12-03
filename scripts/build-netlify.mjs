@@ -16,11 +16,11 @@ function run(entry, args, env = process.env) {
 }
 
 if (clientId && token) {
-  run('node_modules/@tinacms/cli/bin/tinacms', ['build', '--noTelemetry', '--no-client-build-cache'], {
+  // TinaCloud validates the search settings as part of the shared schema.
+  run('node_modules/@tinacms/cli/bin/tinacms', ['build', '--noTelemetry', '--no-client-build-cache', '--skip-search-index'], {
     ...process.env,
     NEXT_PUBLIC_TINA_CLIENT_ID: clientId,
     TINA_TOKEN: token,
-    TINA_PUBLIC_DISABLE_SEARCH: '1',
   });
 
   // The CLI embeds the build token in the generated SDK. Use the function's environment at runtime.
