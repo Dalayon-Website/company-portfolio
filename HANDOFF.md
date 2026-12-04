@@ -1,6 +1,6 @@
 # DALAYON Company Portfolio Handoff
 
-**Status on 4 December 2026.** The DALAYON Netlify project and DALAYON-owned TinaCloud project both connect to `dalayonwebsite-continuum/company-portfolio`. The initial deploy at `0cadbe0` is live and a second deploy of that commit has the TinaCloud editor. Signed-in access to Case studies works on the staged deploy. Auto publish is off. Folder access is configured and the repository fix is in the local checkout. The owner can release the fix after reviewing a build that includes it. Verify folder actions, search, signed-in visual previews, and form delivery before closing the handover. [DALAYON Netlify deploys](https://app.netlify.com/projects/dalayon-website-continuum/deploys)
+**Status on 4 December 2026.** The DALAYON Netlify project and DALAYON-owned TinaCloud project both connect to `dalayonwebsite-continuum/company-portfolio`. The initial deploy at `0cadbe0` is live and a second deploy of that commit has the TinaCloud editor. Signed-in access to Case studies works on the staged deploy. The folder controls are on `main` at `5d07065`. Netlify blocked that release during its secret scan. The fix is in the local checkout. Auto publish is off. Verify the next build's secret scan, folder actions, search, signed-in visual previews, and form delivery before closing the handover. [DALAYON Netlify deploys](https://app.netlify.com/projects/dalayon-website-continuum/deploys)
 
 ## Handoff workflow
 
@@ -98,6 +98,11 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 The separate **DALAYON Website Ownership Handover** Word document is the shareable version of this checklist.
 
 ## Change log
+
+### 2026-12-04 — Netlify secret scan for the public TinaCloud Client ID
+
+- Tina, Astro, and Netlify function bundling finished on `5d07065`. Netlify's secret scan blocked deploy `6b127f325bc3bb2916472d47` after finding the public TinaCloud Client ID in this handoff's project link. Netlify had marked the ID as a secret.
+- Added `NEXT_PUBLIC_TINA_CLIENT_ID` as the only exclusion in `SECRETS_SCAN_OMIT_KEYS`. Tested the exact Netlify Build 37.9.0 scanner's environment-variable filter with fixture values. It still selects the TinaCloud content and search tokens, the GitHub folder token, and the owner setting for scanning. The owner can build the commit containing this fix and publish after reviewing the result.
 
 ### 2026-12-04 — GitHub folder token with no scheduled expiration
 

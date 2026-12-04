@@ -223,7 +223,7 @@ The standard build writes the public static site to `dist/`. Local editor tools 
 ### Enable online editing on Netlify
 
 1. In TinaCloud, connect the `company-portfolio` repository and add the deployed site's origin under **Configuration → Site URLs**. Use the origin without `/admin`. Create a read-only token for the branch being deployed.
-2. In the Netlify project, add `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN` with Builds and Functions scopes. Use the project Client ID and read-only token from TinaCloud. Store the token as a secret in Netlify.
+2. In the Netlify project, add `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN` with Builds and Functions scopes. Use the public project Client ID and read-only token from TinaCloud. Store the read-only token as a secret in Netlify. The admin bundle uses the public Client ID, which is the only environment variable excluded from secret scanning in `netlify.toml`.
 3. Keep **Auto publish** off under **Activity → Deploys**. Updates to the connected `main` branch queue builds for review. Netlify runs `npm run build:netlify` using the committed `tina/tina-lock.json`. With both variables set it includes the authenticated admin and preview routes. With neither set it builds the public static site. For hosted document search, add the TinaCloud Search token as the secret `TINA_SEARCH_TOKEN`. Enable Builds if your plan lets you choose scopes.
 4. When the build shows **Ready** in Netlify, review it before publishing. The project owner uses **Publish deploy** when ready. Netlify supplies the branch for the deployment. Set `NEXT_PUBLIC_TINA_BRANCH` only if the editor should use a different branch.
 
