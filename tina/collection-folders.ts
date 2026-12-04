@@ -8,6 +8,7 @@ const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const folderRoute = (path: string) => path ? route + '/' + path.split('/').map(encodeURIComponent).join('/') : route;
 
 type FolderResult = { files?: number; folders?: string[]; path?: string; revision?: string; urls?: ProjectFolderUrl[]; error?: string };
+type FolderScan = { hash: string; folders?: Set<string>; error?: string };
 
 async function requestFolder(path: string, fields: { action: 'list' | 'inspect' | 'rename' | 'delete'; name?: string; expectedFiles?: number; revision?: string; includeUrls?: boolean }) {
   const response = await fetch('/_cms/project-folders', {
@@ -82,12 +83,15 @@ async function folderIndexed(admin: TinaAdminApi, path: string) {
 
 export function createCollectionFolders(root: HTMLElement, cms: TinaCMS, signal: AbortSignal) {
   const { dialog, heading, content } = createCollectionActionDialog('dalayon-folder-action-title');
+  const status = document.createElement('p');
+  status.className = 'my-2 text-sm text-amber-800';
+  status.setAttribute('role', 'status');
   let pending = false;
-  let scannedRoute: string | undefined;
-  let foldersOnDisk: Set<string> | undefined;
+  let scan: FolderScan | undefined;
   const isLocal = cms.api.tina?.isLocalMode === true;
   dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
   dialog.addEventListener('close', () => { if (!dialog.open) dialog.remove(); });
+  signal.addEventListener('abort', () => status.remove(), { once: true });
 
   async function refresh(path: string, renamed: string | undefined, originalRoute: string) {
     const indexedPath = renamed ?? path;
@@ -211,10 +215,9 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS, signal:
     host.append(trigger);
   }
 
-  function updateFolderRows(currentPath: string, folders?: Set<string>) {
-    const table = root.querySelector<HTMLTableElement>('.overflow-x-auto > table');
+  function updateFolderRows(table: HTMLTableElement, currentPath: string, folders?: Set<string>) {
     const shown = new Set<string>();
-    for (const row of table?.tBodies[0]?.rows ?? []) {
+    for (const row of table.tBodies[0]?.rows ?? []) {
       const pathCell = row.cells[1];
       const path = pathCell?.querySelector(':scope > span')?.textContent?.trim();
       if (row.cells.length !== 2 || pathCell?.colSpan !== 4 || !path?.startsWith('/')) continue;
@@ -226,36 +229,50 @@ export function createCollectionFolders(root: HTMLElement, cms: TinaCMS, signal:
       pathCell.dataset.dalayonFolderPath = '';
       mountTrigger(pathCell, folder);
     }
-    const breadcrumb = currentPath && table?.querySelector<HTMLElement>('tbody > tr:first-child > td[colspan="5"] > div');
+    const breadcrumb = currentPath && table.querySelector<HTMLElement>('tbody > tr:first-child > td[colspan="5"] > div');
     if (currentPath && breadcrumb) mountTrigger(breadcrumb, currentPath);
   }
 
   function update(collection?: string) {
     if (collection !== 'project') {
-      scannedRoute = undefined;
-      foldersOnDisk = undefined;
+      scan = undefined;
+      status.remove();
       return;
     }
     const hash = window.location.hash;
     const current = hash.match(/^#\/collections\/project\/~\/([^?#]+)$/)?.[1];
     const currentPath = current ? decodeURIComponent(current) : '';
-    if (scannedRoute !== hash) {
-      scannedRoute = hash;
-      foldersOnDisk = undefined;
+    if (scan?.hash !== hash) {
+      const result: FolderScan = { hash };
+      scan = result;
+      const stillCurrent = () => !signal.aborted && scan === result && window.location.hash === hash;
       void requestFolder(currentPath, { action: 'list' }).then(({ folders }) => {
-        if (signal.aborted || window.location.hash !== hash || !folders) return;
+        if (!stillCurrent()) return;
+        if (!folders) throw new Error('Could not load the folder list.');
         const prefix = currentPath ? currentPath + '/' : '';
-        foldersOnDisk = new Set(folders.map((name) => prefix + name));
-        updateFolderRows(currentPath, isLocal ? foldersOnDisk : undefined);
-      }).catch(() => {});
-    } else if (foldersOnDisk) {
-      updateFolderRows(currentPath, isLocal ? foldersOnDisk : undefined);
+        result.folders = new Set(folders.map((name) => prefix + name));
+        update('project');
+      }).catch((error: unknown) => {
+        if (!stillCurrent()) return;
+        result.error = error instanceof Error ? error.message : 'Could not load the folder list.';
+        update('project');
+      });
     }
+    const table = root.querySelector<HTMLTableElement>('.overflow-x-auto > table');
+    const container = table?.parentElement;
+    if (container && scan.error) {
+      const message = `Folder actions unavailable. ${scan.error}`;
+      if (status.textContent !== message) status.textContent = message;
+      if (container.previousElementSibling !== status) container.before(status);
+    } else {
+      status.remove();
+    }
+    if (table && scan.folders) updateFolderRows(table, currentPath, isLocal ? scan.folders : undefined);
   }
 
   if (!isLocal) window.addEventListener(cloudPreviewReady, () => {
-    if (!window.location.hash.startsWith(route) || foldersOnDisk) return;
-    scannedRoute = undefined;
+    if (!window.location.hash.startsWith(route) || scan?.folders) return;
+    scan = undefined;
     update('project');
   }, { signal });
   return update;

@@ -1,6 +1,6 @@
 # DALAYON Company Portfolio Handoff
 
-**Status on 3 December 2026.** GitHub `main` is at `69ed5a0`, and its Netlify build is **Ready** for review. Production is live on `433f6b2`. Auto publish is off. The project owner makes the final **Publish deploy** decision. The updated editor passed local Netlify adapter checks. Verification on the staged Netlify URL and live form delivery remain open. [Staged Netlify build](https://app.netlify.com/projects/dalayon-portfolio-preview/deploys?av=deploy&avDeploy=6b1178c57aec584efc0e6a0d)
+**Status on 4 December 2026.** The DALAYON Netlify project and DALAYON-owned TinaCloud project both connect to `dalayonwebsite-continuum/company-portfolio`. The initial deploy at `0cadbe0` is live and a second deploy of that commit has the TinaCloud editor. Signed-in access to Case studies works on the staged deploy. Auto publish is off. Folder access is configured and the repository fix is in the local checkout. The owner can release the fix after reviewing a build that includes it. Verify folder actions, search, signed-in visual previews, and form delivery before closing the handover. [DALAYON Netlify deploys](https://app.netlify.com/projects/dalayon-website-continuum/deploys)
 
 ## Handoff workflow
 
@@ -8,7 +8,8 @@
 2. **Update after making changes.** Before closing a task that changes code, content, documentation, TinaCMS or Netlify settings, or deployment state, add a dated entry at the top of **Change log**. Record what changed, what was checked and where, and any remaining work. Group related changes in one entry. For changes made in online TinaCMS, record them when you sync their GitHub commits into this checkout.
 3. **Keep the guides current.** Update the status above when build or deployment status changes. Update the [README](README.md) when day-to-day editing, setup, build, or release steps change.
 
-- [DALAYON GitHub repository](https://github.com/Dalayon-Website/company-portfolio)
+- [DALAYON GitHub repository](https://github.com/dalayonwebsite-continuum/company-portfolio)
+- [DALAYON TinaCloud project](https://app.tina.io/projects/f554bb93-6bf1-4018-8f79-81d37ba97a5e/configuration)
 - [Astro tutorial and build journal](https://chatgpt.com/space/page_c459cd885f488191a8c61c1c5177d6b8)
 
 ## Start here
@@ -97,6 +98,24 @@ For a manual Netlify upload, rebuild with `SITE_URL` set to the intended public 
 The separate **DALAYON Website Ownership Handover** Word document is the shareable version of this checklist.
 
 ## Change log
+
+### 2026-12-04 — GitHub folder token with no scheduled expiration
+
+- Created the fine-grained token **DALAYON Netlify folders (no expiry)**. GitHub confirms it has no expiration date. Its write access is limited to the contents of `dalayonwebsite-continuum/company-portfolio`.
+- Updated and verified the hidden production value of `GITHUB_FOLDER_TOKEN` in Netlify. The replacement takes effect on the next production build and deploy. The previous token remains active until the replacement is verified on a deploy. The owner controls building and publishing.
+
+### 2026-12-04 — Restore Case studies folder controls after the transfer
+
+- Updated the hosted folder service to use `dalayonwebsite-continuum/company-portfolio`. Case studies now shows a message if the folder service is unavailable. The menu still requires an authorized account and a successful folder listing.
+- Verified that the staged editor opens Case studies and lists **Priorities**. TinaCloud lists the DALAYON account as project Owner, and its verified sign-in response provides a user ID without a role. Saved that ID in Netlify's `TINA_FOLDER_OWNER_ID`.
+- Created the DALAYON owner's fine-grained GitHub token for this repository with **Contents → Read and write**. It expires on 4 March 2027. Verified Netlify lists both folder settings as secrets. Only the production deploy context has the real values.
+- Astro's type check passed. Local tests with simulated responses verified the session, owner permission and token checks, the transferred repository lookup, and the Case studies menu's recovery after a successful folder listing. **Priorities** was left intact. Commit and push the fix when ready to build, then verify the folder menu on that deploy. The owner handles Netlify publishing.
+
+### 2026-12-04 — TinaCloud setup for the new DALAYON Netlify project
+
+- Confirmed that the DALAYON-owned TinaCloud project and the `dalayon-website-continuum` Netlify project use `dalayonwebsite-continuum/company-portfolio`. TinaCloud lists `main` as indexed. Added `https://dalayon-website-continuum.netlify.app` to the project's allowed site URLs.
+- Configured `NEXT_PUBLIC_TINA_CLIENT_ID`, `TINA_TOKEN`, and `TINA_SEARCH_TOKEN` as hidden values on the new Netlify project. The Free plan applies Builds, Functions, and Runtime to those values. Verified all three keys in Netlify without recording their values here.
+- Verified **Auto publishing is off** and that the initial `0cadbe0` deploy is the version serving the new address. The owner starts the next build via **Activity → Deploys → Trigger deploy**. On the resulting Ready deploy, verify signed-in previews and search before publishing. Hosted Case studies folder actions also require the updated GitHub repository path and owner-issued credentials.
 
 ### 2026-12-03 — Client and developer README instructions
 

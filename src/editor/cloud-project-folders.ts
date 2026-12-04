@@ -5,7 +5,7 @@ import { getPreviewUser, previewCookie } from './cloud-preview-auth';
 
 export const prerender = false;
 
-const repository = 'Dalayon-Website/company-portfolio';
+const repository = 'dalayonwebsite-continuum/company-portfolio';
 const branch = import.meta.env.NEXT_PUBLIC_TINA_BRANCH || import.meta.env.HEAD || 'main';
 const projectRoot = articleDirectories.project.slice(0, -1);
 
@@ -131,10 +131,13 @@ export const POST: APIRoute = async ({ request, url, cookies }) => {
   }
   const session = cookies.get(previewCookie)?.value;
   const user = session ? await getPreviewUser(`Bearer ${session}`) : undefined;
+  if (!user) {
+    return Response.json({ error: 'Sign in to the TinaCloud editor to manage folders online.' }, { status: 401 });
+  }
   const ownerId = process.env.TINA_FOLDER_OWNER_ID?.trim();
   // TinaCloud's current sign-in response can include a verified ID without a role.
-  if (!user || (user.role !== 'admin' && (!ownerId || user.id !== ownerId))) {
-    return Response.json({ error: 'Sign in with the TinaCloud project owner or an authorized admin account to manage folders online.' }, { status: 403 });
+  if (user.role !== 'admin' && (!ownerId || user.id !== ownerId)) {
+    return Response.json({ error: 'Online folder actions require a TinaCloud project admin or the owner configured in Netlify.' }, { status: 403 });
   }
   const editorBranch = cookies.get('x-branch')?.value;
   if (editorBranch && editorBranch !== branch && editorBranch !== encodeURIComponent(branch)) {
